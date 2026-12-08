@@ -1,0 +1,78 @@
+# Destino Downloader — testes e instalador para Windows x64.
+# Rode em "Actions › Windows › Run workflow". Marcando "publicar", o instalador vai para a
+# Release v1.0.0. Uma tag vX.Y.Z também publica uma Release.
+name: Windows
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      publicar:
+        description: "Publicar o instalador numa Release"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    name: Testes (núcleo, motor, interface e extensão)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Testes em Rust
+        run: cargo test -p prism-core -p prism-engine -p prism-native-host --lib
+      - name: Testes da interface
+        run: |
+          npm ci --prefix app
+          npm run typecheck --prefix app
+          npm test --prefix app
+      - name: Testes da extensão
+        run: |
+          npm ci --prefix extension
+          npm test --prefix extension
+
+  build:
+    name: Instalador para Windows x64
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Dependências
+        run: |
+          npm ci --prefix app
+          npm ci --prefix extension
+      - name: Extensão do navegador
+        run: npm run build --prefix extension
+      - name: Auxiliar do navegador (native host)
+        run: node scripts/build-sidecar.mjs --target x86_64-pc-windows-msvc
+      - name: Programa e instalador
+        working-directory: app
+        run: npx tauri build --target x86_64-pc-windows-msvc --bundles nsis
+      - name: Guardar o instalador
+        uses: actions/upload-artifact@v4
+        with:
+          name: Destino-Downloader-Windows-x64
+          path: target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
+          if-no-files-found: error
+      - name: Publicar na Release
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.publicar
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v1.0.0' }}
+          name: Destino Downloader ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v1.0.0' }}
+          body: |
+            Instalador do Destino Downloader para Windows 10 e 11 (x64).
+            Na primeira vez, o Windows pode mostrar "O Windows protegeu o computador": clique em Mais informações › Executar assim mesmo.
+          files: target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
