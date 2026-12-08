@@ -57,8 +57,11 @@ jobs:
         run: npm run build --prefix extension
       - name: Auxiliar do navegador (native host)
         run: node scripts/build-sidecar.mjs --target x86_64-pc-windows-msvc
-      - name: Programa e instalador
+      - name: Programa e instalador (assinado para a atualização automática)
         working-directory: app
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
         run: npx tauri build --target x86_64-pc-windows-msvc --bundles nsis
       - name: Versão do programa
         id: ver
@@ -66,11 +69,34 @@ jobs:
         run: |
           $v = (Get-Content app/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
           "tag=v$v" >> $env:GITHUB_OUTPUT
+      - name: latest.json (o programa instalado procura atualizações nele)
+        shell: pwsh
+        run: |
+          $dir = "target/x86_64-pc-windows-msvc/release/bundle/nsis"
+          $exe = Get-ChildItem "$dir/*-setup.exe" | Select-Object -First 1
+          $sig = Get-Content "$($exe.FullName).sig" -Raw
+          $v = (Get-Content app/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          $asset = $exe.Name -replace ' ', '.'
+          $json = [ordered]@{
+            version  = $v
+            notes    = "Destino Downloader $v"
+            pub_date = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+            platforms = [ordered]@{
+              "windows-x86_64" = [ordered]@{
+                signature = $sig.Trim()
+                url = "https://github.com/${{ github.repository }}/releases/download/v$v/$asset"
+              }
+            }
+          }
+          $json | ConvertTo-Json -Depth 5 | Set-Content "$dir/latest.json" -Encoding utf8NoBOM
       - name: Guardar o instalador
         uses: actions/upload-artifact@v4
         with:
           name: Destino-Downloader-Windows-x64
-          path: target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
+          path: |
+            target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
+            target/x86_64-pc-windows-msvc/release/bundle/nsis/*.sig
+            target/x86_64-pc-windows-msvc/release/bundle/nsis/latest.json
           if-no-files-found: error
       - name: Publicar na Release
         if: startsWith(github.ref, 'refs/tags/v') || inputs.publicar
@@ -81,4 +107,8 @@ jobs:
           body: |
             Instalador do Destino Downloader para Windows 10 e 11 (x64).
             Na primeira vez, o Windows pode mostrar "O Windows protegeu o computador": clique em Mais informações › Executar assim mesmo.
-          files: target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
+          make_latest: true
+          files: |
+            target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
+            target/x86_64-pc-windows-msvc/release/bundle/nsis/*.sig
+            target/x86_64-pc-windows-msvc/release/bundle/nsis/latest.json
