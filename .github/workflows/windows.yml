@@ -28,6 +28,9 @@ jobs:
           node-version: 24
       - name: Testes em Rust
         run: cargo test -p prism-core -p prism-engine -p prism-native-host --lib
+      - name: Testes do torrent (assistir enquanto baixa)
+        continue-on-error: true
+        run: cargo test -p prism-torrent --test layout
       - name: Testes da interface
         run: |
           npm ci --prefix app
