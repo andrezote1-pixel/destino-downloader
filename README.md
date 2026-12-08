@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/destino/destino-256.png" width="128" alt="Destino Downloader">
+  <img src="assets/destino/destino-256.png" width="160" alt="Ícone do Destino Downloader">
 </p>
 
 <h1 align="center">Destino Downloader</h1>
@@ -7,55 +7,229 @@
 <p align="center"><b><i>Seu destino. Suas regras. Seus downloads.</i></b></p>
 
 <p align="center">
-Gerenciador de downloads para <b>Windows 10 e 11 (x64)</b>, todo em <b>português do Brasil</b>,
-com a praticidade do IDM, a organização do Windows 98, o vidro do Aero/Liquid Glass e o tema
-<b>Destino Dark</b> (verde-esmeralda, prata e grafite).
+Gerenciador de downloads para <b>Windows 10 e 11 (64 bits)</b>, todo em <b>português do Brasil</b>.<br>
+Baixa arquivos mais rápido, retoma de onde parou, pega vídeos e torrents e se atualiza sozinho.
+</p>
+
+<p align="center">
+  <a href="https://github.com/andrezote1-pixel/destino-downloader/releases/latest"><b>⬇ Baixar a versão mais recente</b></a>
+</p>
+
+<p align="center">
+  <img src="docs/destino/01-janela-principal.png" alt="Janela principal do Destino Downloader" width="900">
 </p>
 
 Projeto pessoal do Prof. Me. André Gonzaga Aires, construído sobre o
-[Prism](https://github.com/FortoGraphy/prism-download-manager) (licença MIT).
+[Prism](https://github.com/FortoGraphy/prism-download-manager) (licença MIT), com ideias do
+[Mister Download Manager](https://github.com/anefzaoui/misterdownloadmanager) e do JDownloader.
 
 ---
 
-## O que ele faz
+## Sumário
 
-| Recurso | Como funciona |
+- [Instalação](#instalação)
+- [Conhecendo a tela](#conhecendo-a-tela)
+- [Todas as funções](#todas-as-funções)
+- [Extensão do navegador](#extensão-do-navegador)
+- [Atalhos de teclado](#atalhos-de-teclado)
+- [Para quem quer mexer no código](#para-quem-quer-mexer-no-código)
+- [Limitações conhecidas](#limitações-conhecidas)
+- [Licença e créditos](#licença-e-créditos)
+
+---
+
+## Instalação
+
+1. Abra a página de [versões (Releases)](https://github.com/andrezote1-pixel/destino-downloader/releases/latest) e baixe o arquivo `Destino.Downloader_X.Y.Z_x64-setup.exe`.
+2. Rode o instalador. Na primeira vez o Windows pode mostrar *"O Windows protegeu o computador"*, porque o programa não tem certificado pago: clique em **Mais informações › Executar assim mesmo**.
+3. Siga as telas. O programa é instalado só para o seu usuário (não pede senha de administrador) e cria o atalho na área de trabalho.
+4. Na primeira abertura, três telas rápidas ajudam a ligar a extensão do navegador e confirmar a pasta de downloads e o tema.
+
+**Atualizações:** depois de instalado, o Destino Downloader procura versões novas sozinho. Quando
+encontra uma, mostra *"Atualizando sozinho em 20 s"*, baixa, instala e reinicia — os downloads
+continuam de onde pararam. Se houver algo baixando, ele espera terminar. Cada versão é assinada
+digitalmente, e o programa recusa qualquer arquivo de atualização sem essa assinatura.
+
+---
+
+## Conhecendo a tela
+
+A janela foi pensada para ter só o necessário à vista.
+
+| Parte | Para que serve |
 |---|---|
-| **Download acelerado** | Divide o arquivo em até 32 partes baixadas ao mesmo tempo e redistribui as partes até o último byte. |
-| **Retomar de onde parou** | Queda de energia, PC desligado ou internet caindo: continua sem perder o que já baixou. |
-| **Pasta automática** | Tudo vai para a pasta **Downloads** do Windows, numa pasta com o nome do arquivo: `Downloads\ubuntu-26.04\ubuntu-26.04.iso`. As partes de um mesmo compactado (`curso.part1.rar`, `curso.part2.rar`) ficam juntas em `Downloads\curso\`. Dá para desligar em *Opções › Downloads*. |
-| **Link expirado** | Abre a janela *O link expirou*: mostra o que foi preservado, cola o link novo, abre a página de origem ou espera o link aparecer na área de transferência. |
-| **Vídeos** | YouTube e outros sites: MP4 na qualidade escolhida ou só o áudio em MP3, legendas, capítulos e trechos de patrocínio. |
-| **Torrent** | Arquivos `.torrent` e links magnéticos, com escolha de arquivos, filtro por extensão (`*.mkv, *.srt`) e categoria *Torrents*. |
-| **Capturar links** | Cola vários links de uma vez e mostra a lista para escolher o que baixar. |
-| **Organização** | Categorias (Vídeos, Músicas, Imagens, Compactados, Programas, Documentos, Jogos, Torrents, Outros), filas *Principal* e *Madrugada* (01:00) e agendador. |
-| **Navegador** | Extensão para Chrome, Edge, Brave, Opera e Vivaldi: os downloads vão para o programa, e os links magnéticos abrem nele (o Chrome pergunta uma vez). |
+| **Barra de título** | Ícone, nome e os menus *Arquivo, Downloads, Ações, Ferramentas e Ajuda*. |
+| **Botão Adicionar** | Cola o link que estiver copiado. A setinha ao lado abre as outras formas de adicionar (veja abaixo). |
+| **Busca** | Procura pelo nome do arquivo, endereço ou descrição (`Ctrl K`). |
+| **Madrugada · 01:00** | Mostra a fila agendada e abre o Agendador. |
+| **Pausar / Continuar tudo, Pasta, Opções** | Os três atalhos do dia a dia. |
+| **Abas** | *Todos, Baixando, Na fila, Concluídos, Com erro* (e *Lixeira*). Aba vazia some. O filtro *Todos os tipos* mostra só vídeos, músicas, programas etc. |
+| **Lista** | Cada download numa linha: nome, barra de progresso e uma frase fácil (*"620 MB de 1,0 GB · faltam 2 min"*), com o botão certo na própria linha — *Pausar*, *Abrir*, *Renovar link* ou *Tentar de novo*. |
+| **Rodapé** | Velocidade total, limite (quando ligado), espaço livre e se o navegador está conectado. |
 
-## Como ficou
+<table>
+  <tr>
+    <td width="50%"><img src="docs/destino/02-adicionar.png" alt="Menu do botão Adicionar"><br><sub><b>Botão Adicionar:</b> colar link, abrir .torrent, vários links, vídeo de uma página e a fila da madrugada.</sub></td>
+    <td width="50%"><img src="docs/destino/03-detalhes.png" alt="Gaveta de detalhes"><br><sub><b>Gaveta de detalhes:</b> abre com duplo clique — quanto falta, partes do arquivo, pasta, endereço e registro.</sub></td>
+  </tr>
+</table>
 
-| | |
+---
+
+## Todas as funções
+
+### ⚡ Baixar mais rápido e sem perder nada
+
+- **Download acelerado:** divide o arquivo em várias partes baixadas ao mesmo tempo (até 32 conexões por arquivo) e vai redistribuindo o trabalho até o último byte, para nenhuma conexão ficar parada.
+- **Retomar de onde parou:** queda de energia, PC desligado ou internet caindo — o download continua sem perder o que já foi baixado (quando o servidor permite; a gaveta de detalhes avisa se não permitir).
+- **Novas tentativas automáticas:** se a conexão falhar, tenta de novo sozinho (20 vezes por padrão, com espera crescente).
+- **Retomar ao abrir o programa:** o que estava baixando quando o programa fechou continua sozinho.
+- **Conferência de integridade (checksum):** quando o site informa o código de verificação do arquivo, o programa confere se ele chegou inteiro.
+- **Link expirado:** muitos links de download valem só por algumas horas. Quando um vence no meio do caminho, abre a janela **"O link expirou"**: mostra o que foi guardado e deixa colar o link novo, abrir a página de origem ou esperar o link novo ser copiado. O download continua do ponto em que parou.
+
+<p align="center"><img src="docs/destino/04-link-expirado.png" alt="Janela O link expirou" width="760"></p>
+
+### 📁 Organização automática
+
+- **Uma pasta para cada download:** tudo vai para a pasta **Downloads** do Windows, numa pasta com o nome do arquivo — `Downloads\Edital SES-TO 2026\Edital SES-TO 2026.pdf`. As partes de um mesmo compactado (`curso.part1.rar`, `curso.part2.rar`) ficam juntas. Dá para desligar em *Opções › Downloads*.
+- **Categorias:** Vídeo, Música, Imagens, Compactados, Programas, Documentos, Jogos, Torrents e Outros, escolhidas pela extensão do arquivo. Dá para criar as suas.
+- **Quando o arquivo já existe:** perguntar, renomear, substituir ou pular.
+- **Lixeira:** downloads removidos da lista vão para a lixeira e podem ser restaurados.
+- **Manter na lista:** um cadeado impede que o download seja apagado sem querer.
+- **Arquivo sumido:** se você mover ou apagar um arquivo baixado, a lista avisa.
+- **Arrastar para fora:** arraste o ícone de um download concluído para uma pasta, um e-mail ou um chat.
+
+### 🌙 Filas, agendador e limites
+
+<p align="center"><img src="docs/destino/08-agendador.png" alt="Agendador" width="760"></p>
+
+- **Filas:** *Principal* e *Madrugada* já vêm prontas; dá para criar outras e definir quantos downloads cada uma baixa ao mesmo tempo.
+- **Agendador:** começa (e para) sozinho num horário, todos os dias, em dias específicos ou numa data só. A *Madrugada* vem marcada para 01:00.
+- **Ao terminar a fila:** não fazer nada, tocar um som, fechar o programa, suspender, hibernar, desligar, bloquear a tela ou rodar um comando — com contagem regressiva que dá para cancelar.
+- **Despertar o computador** para começar a fila no horário.
+- **Limitador de velocidade:** desligado por padrão. Quando precisar, `Ctrl L` liga e o rodapé oferece limites rápidos (10 MB/s, 2 MB/s, 256 KB/s). Também dá para limitar uma fila ou um download só.
+
+### 🎬 Vídeos e transmissões
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/destino/10-baixar-video.png" alt="Baixar vídeo"></td>
+    <td width="50%"><img src="docs/destino/09-baixar-arquivo.png" alt="Baixar arquivo"></td>
+  </tr>
+</table>
+
+- **YouTube e centenas de sites:** escolha a qualidade (de 480p a 4K/8K, HDR), o formato (MP4, MKV) ou **só o áudio em MP3**.
+- **Só uma parte do vídeo:** marque o início e o fim e baixe apenas o trecho.
+- **Playlists:** baixa todos os vídeos de uma lista.
+- **Legendas, capítulos e SponsorBlock** (pular trechos de patrocínio), configuráveis em *Opções › Navegador › Vídeo e transmissões*.
+- **Transmissões HLS e DASH** (`.m3u8`, `.mpd`): o programa junta os pedaços e entrega um arquivo só.
+- **Ferramentas de vídeo e áudio:** *Converter* para outro formato e *Diminuir* o tamanho de um arquivo (menu *Ferramentas*).
+
+### 🧲 Torrents
+
+<p align="center"><img src="docs/destino/11-adicionar-torrent.png" alt="Adicionar torrent" width="560"></p>
+
+- **Arquivos `.torrent` e links magnet** (o Chrome pergunta uma vez se pode abrir os links magnet no Destino).
+- **Escolher os arquivos** antes de começar, com filtro por extensão (`*.mkv, *.srt`).
+- **Saúde do torrent numa frase:** *"Boa: 34 pessoas enviando"*, *"Fraca: 2 pessoas enviando"* ou *"Parada: ninguém enviando agora"*.
+- **Rastreadores extras** adicionados a todo torrent (*Opções › Avançado › Conexão*).
+- Torrents concluídos continuam compartilhando enquanto o programa está aberto.
+
+### 🔗 Vários links de uma vez
+
+<p align="center"><img src="docs/destino/12-varios-links.png" alt="Vários links" width="760"></p>
+
+- **Colar uma lista de links:** o programa mostra todos, com tipo e tamanho, para marcar o que baixar.
+- **Padrões numéricos:** `arquivo[001-120].jpg` vira 120 links.
+- **Captura de site:** percorre as páginas de um site e lista os arquivos encontrados, com filtros por tipo, tamanho e profundidade (*Ferramentas › Captura de site*).
+- **Área de transferência:** quando você copia um link de download, o programa oferece baixar (pode ser desligado).
+- **Arrastar e soltar:** solte links ou arquivos `.torrent` em qualquer lugar da janela.
+
+### 🤖 Modelos de IA
+
+- Busca e baixa modelos do **Hugging Face** (incluindo os arquivos `.gguf`), com espelho alternativo para quando o site principal estiver lento (*Ferramentas › Modelos de IA*).
+
+### 🛡️ Segurança e privacidade
+
+- **Antivírus:** pode passar o antivírus em cada arquivo concluído (*Opções › Avançado › Segurança e antivírus*).
+- **Proxy:** do sistema, HTTP(S) ou SOCKS5 (*Opções › Avançado › Proxy*).
+- **Atualizações assinadas:** só instala versões com a assinatura do projeto.
+- Nada é enviado para servidores do projeto: o programa conversa só com os sites de onde você baixa e com o GitHub para ver se há versão nova.
+
+### 🎨 Aparência e conforto
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/destino/07-opcoes-aparencia.png" alt="Aparência"></td>
+    <td width="50%"><img src="docs/destino/05-opcoes-downloads.png" alt="Opções de downloads"></td>
+  </tr>
+</table>
+
+- **Tema Destino Dark** (verde-esmeralda e grafite), tema claro ou seguir o Windows, cores de destaque e contraste reforçado.
+- **Linhas compactas** e **tamanho da interface** (100% a 200%) no menu *Ferramentas*.
+- **Janela mini** (`Ctrl Shift M`): uma janelinha sempre visível com o andamento.
+- **Bandeja do Windows:** o botão fechar esconde o programa perto do relógio, onde ele continua baixando; o ícone muda quando há download em andamento.
+- **Iniciar com o Windows** (minimizado na bandeja, se quiser).
+- **Notificações e sons** ao concluir, com sons próprios ou escolhidos por você.
+- **Estatísticas:** quanto foi baixado hoje, nos últimos 7 e 30 dias, os sites mais usados e o volume por categoria.
+- **Opções em 6 seções** — *Geral, Downloads, Navegador, Velocidade e agenda, Aparência e Avançado* —, com busca e as partes técnicas dobradas.
+
+### ⚙️ Para usuários avançados
+
+- **Linha de comando e MCP:** outros programas (e assistentes de IA) podem mandar downloads para o Destino (*Opções › Avançado › MCP e CLI*).
+- **Conexões por servidor, tentativas, tamanho dos segmentos** e outros ajustes do motor em *Opções › Downloads* e *Avançado*.
+
+---
+
+## Extensão do navegador
+
+<p align="center"><img src="docs/destino/06-opcoes-navegador.png" alt="Ligar a extensão" width="760"></p>
+
+A extensão vem junto com o instalador e faz o navegador entregar os downloads ao Destino:
+
+- **Captura de downloads:** clicou para baixar no Chrome, Edge, Brave, Opera ou Vivaldi? O arquivo vai direto para o Destino. Segurando `Alt`, o navegador baixa normalmente.
+- **Vídeos da página:** o ícone da extensão mostra **as duas melhores opções** de vídeo encontradas na página, já com a qualidade escrita — *"4K · MP4 · 10,4 MB"*, *"HD 720p · MP4 · 3,4 MB"* — e um botão *Baixar*.
+- **Menu do botão direito:** *Baixar com o Destino Downloader* em links, imagens e vídeos, e também *baixar todos os links*, *todas as imagens* ou *todos os vídeos* da página.
+- **Links magnet** abrem no Destino.
+
+**Como ligar (uma vez só):** no programa, abra *Opções › Navegador* e siga os 3 passos:
+1. abra `chrome://extensions`;
+2. ligue o **Modo do desenvolvedor** (canto superior direito);
+3. clique em **Carregar sem compactação** e escolha a pasta indicada pelo programa
+   (`%LOCALAPPDATA%\Destino Downloader\extension\chromium`).
+
+Depois disso a extensão se recarrega sozinha a cada atualização do programa.
+
+---
+
+## Atalhos de teclado
+
+| Atalho | O que faz |
 |---|---|
-| ![Janela principal](docs/destino/01-janela-principal.png) | ![Progresso](docs/destino/02-progresso.png) |
-| ![Link expirado](docs/destino/03-link-expirado.png) | ![Aparência](docs/destino/04-aparencia.png) |
+| `Ctrl V` | Baixa o link copiado (fora de um campo de texto) |
+| `Ctrl N` | Abre *Adicionar link* |
+| `Ctrl K` ou `Ctrl F` | Busca |
+| `Ctrl ,` | Opções |
+| `Ctrl L` | Liga/desliga o limitador de velocidade |
+| `Ctrl Shift M` | Janela mini |
+| `Espaço` | Pausa ou continua os selecionados |
+| `Enter` | Abre o arquivo (ou os detalhes, se ainda estiver baixando) |
+| `Del` / `Shift Del` | Remove da lista / remove apagando os arquivos |
+| `F2` | Propriedades do download |
+| `Ctrl A` | Seleciona todos |
+| `Esc` | Fecha a gaveta de detalhes |
 
-## Como gerar o instalador (.exe)
+---
 
-Não precisa instalar nada de programação no PC. O GitHub monta o instalador sozinho:
+## Para quem quer mexer no código
 
-1. Crie um repositório **vazio** na sua conta do GitHub (por exemplo, `destino-downloader`).
-2. Envie esta pasta para ele (ou peça para o Claude enviar, com o GitHub conectado).
-3. Abra a aba **Actions**: o fluxo **Windows** roda os testes e monta o instalador em uns 15–25 minutos.
-4. Baixe o artefato **Destino-Downloader-Windows-x64** e rode o `.exe`.
+O GitHub monta o instalador sozinho: em **Actions › Windows › Run workflow**, marcando
+*publicar*, os testes rodam e o instalador assinado vai para a página de versões com o
+`latest.json` que o programa usa para se atualizar. A chave de assinatura fica no segredo
+`TAURI_SIGNING_PRIVATE_KEY` do repositório.
 
-Na primeira vez, o Windows mostra *"O Windows protegeu o computador"* (o programa não tem
-certificado pago). Clique em **Mais informações › Executar assim mesmo**.
-
-Para publicar uma versão: crie a tag `v1.0.0` — o instalador vai para a página *Releases*.
-
-### Compilar no próprio Windows (opcional)
-
-Precisa de [Rust](https://rustup.rs), [Node.js 24](https://nodejs.org) e das ferramentas de
-compilação do Visual Studio (C++). Depois:
+Para compilar no próprio Windows é preciso [Rust](https://rustup.rs), [Node.js 24](https://nodejs.org)
+e as ferramentas de compilação C++ do Visual Studio:
 
 ```bat
 npm ci --prefix app
@@ -68,44 +242,34 @@ npx tauri build --target x86_64-pc-windows-msvc --bundles nsis
 
 O instalador sai em `target\x86_64-pc-windows-msvc\release\bundle\nsis\`.
 
-## Extensão do navegador
-
-O instalador já traz a extensão. Em **Opções › Integração com o navegador** o programa mostra o
-passo a passo: abrir `chrome://extensions`, ligar o **Modo do desenvolvedor**, clicar em
-**Carregar sem compactação** e escolher a pasta que ele indica. ID fixo da extensão:
-`lmehlmnhdknmhjohmaifbcfgofpkmdno`.
-
-## Organização do código
-
 ```
 app/                interface (React + TypeScript) e o programa Windows (Tauri 2, em app/src-tauri)
-  src/styles/destino.css        sistema de design Destino Dark (cores, fontes, vidro, componentes)
-  src/views/DestinoChrome.tsx    barra de título, menu, faixa temática e barra de ferramentas
-  src/components/GlossIcons.tsx  ícones coloridos com relevo
-  src/components/LogoMark.tsx    emblema oficial
+  src/styles/       sistema de design Destino Dark (destino.css e destino-v11.css)
+  src/views/        janela principal, gaveta de detalhes, opções e demais janelas
 crates/prism-engine motor de download (conexões, segmentos, retomada)
 crates/prism-core   núcleo (filas, agendador, categorias, pastas, vídeos, torrents)
 extension/          extensão do navegador (só PT-BR)
 assets/destino/     ícone oficial em PNG (16 a 1024), ICO e versões da bandeja
+docs/destino/       as imagens deste README
 ```
 
-Os nomes internos `prism-*` das bibliotecas foram mantidos de propósito: trocar tudo não muda
-nada para quem usa e só dificultaria trazer correções do Prism no futuro.
+Os nomes internos `prism-*` foram mantidos de propósito: trocá-los não muda nada para quem usa
+e só dificultaria trazer correções do Prism no futuro.
 
-## Limitações conhecidas (próximas etapas)
+---
 
-- **Torrent:** baixar em ordem, limite de envio e proporção de compartilhamento ainda não têm
-  opção própria na janela (o motor de torrent do Prism não expõe esses ajustes). Entram na etapa
-  de *Torrent completo*.
-- **Desligar ao terminar:** existe por fila (*Agendador › Ao terminar a fila*), com contagem
-  regressiva de 60 s que dá para cancelar; ainda não há a opção por download individual.
-- **Descompactar automaticamente e senhas salvas**, **assistir enquanto baixa** e o capturador
-  com pacotes no estilo JDownloader continuam no plano (etapas 3, 4 e 6).
-- **Atualização automática** está desligada (as versões do Prism não servem para ele); uma
-  versão nova é instalada por cima com o instalador novo.
+## Limitações conhecidas
 
-## Licença
+- **Torrent:** baixar em ordem, limite de envio próprio e proporção de compartilhamento ainda não têm opção na janela.
+- **Desligar ao terminar** existe por fila; ainda não há a opção por download individual.
+- **Descompactar automaticamente com senhas salvas**, **assistir enquanto baixa** e os pacotes de links no estilo JDownloader estão nos próximos passos.
+
+---
+
+## Licença e créditos
 
 MIT. O Destino Downloader é baseado no Prism — © 2026 Jan Sechovec e colaboradores do Prism —
 e mantém o aviso de licença original em [LICENSE](LICENSE). yt-dlp, FFmpeg e librqbit são
 projetos à parte, com licenças próprias (ver [THIRD_PARTY.md](THIRD_PARTY.md)).
+
+Ícone, tema Destino Dark e adaptação para o português: Prof. Me. André Gonzaga Aires.
