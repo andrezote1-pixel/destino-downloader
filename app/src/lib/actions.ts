@@ -62,6 +62,11 @@ export const actions = {
   open: (id: string) => void attempt(api.openItem(id), t("Could not open the file")),
   reveal: (id: string) => void attempt(api.revealItem(id), t("Could not open the folder")),
   details: (id: string) => void attempt(api.openDetails(id), t("Could not open details")),
+  /** Destino 1.1: os detalhes abrem numa gaveta ao lado da lista. */
+  drawer: (id: string) => {
+    useApp.getState().select([id], id);
+    useUi.getState().openDrawer(id);
+  },
   /** "Download again": each selected download starts over from the beginning. */
   redownload: (ids: string[]) => {
     for (const id of ids) void attempt(api.redownload(id), t("Could not restart the download"));
@@ -91,7 +96,7 @@ export const actions = {
     const it = useApp.getState().items[id];
     if (!it) return;
     if (it.status === "completed") actions.open(id);
-    else actions.details(id);
+    else actions.drawer(id);
   },
 
   addUrl: async (url: string) => {

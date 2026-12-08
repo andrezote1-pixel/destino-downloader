@@ -8,7 +8,12 @@ import "./styles/main.css";
 import "./styles/windows.css";
 import "./styles/sheets.css";
 import "./styles/destino.css";
+import "./styles/destino-v11.css";
+import emblem from "./assets/destino-icone-128.png";
 import { App } from "./App";
+
+// A máscara do Destino, bem apagada no fundo da lista (destino-v11.css).
+document.documentElement.style.setProperty("--dd-emblem", `url(${emblem})`);
 
 const NOT_TEXT = new Set(["button", "checkbox", "color", "file", "hidden", "image", "radio", "range", "reset", "submit"]);
 

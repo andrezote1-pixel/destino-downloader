@@ -92,6 +92,10 @@ interface UiState extends Persisted {
   toasts: Toast[];
   searchFocus: number;
   dragOver: boolean;
+  /** Destino 1.1: o download mostrado na gaveta de detalhes (à direita), ou nenhum. */
+  drawer: string | null;
+  openDrawer: (id: string) => void;
+  closeDrawer: () => void;
 
   openSheet: (s: Sheet) => void;
   closeSheet: () => void;
@@ -119,6 +123,9 @@ export const useUi = create<UiState>((set, get) => ({
   toasts: [],
   searchFocus: 0,
   dragOver: false,
+  drawer: null,
+  openDrawer: (drawer) => set({ drawer }),
+  closeDrawer: () => set({ drawer: null }),
 
   openSheet: (sheet) => set({ sheet, menu: null }),
   closeSheet: () => set({ sheet: null, menu: null }),

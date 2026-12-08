@@ -8,7 +8,7 @@ import { api } from "../lib/api";
 import { t } from "../lib/i18n";
 import { useApp } from "../lib/store";
 import { attempt, toast, useUi } from "../lib/ui";
-import { BottomPane } from "./BottomPane";
+import { DetailsDrawer } from "./DetailsDrawer";
 import { useWhatsNew } from "./sheets/WhatsNewSheet";
 import { ConnectBanner } from "./BrowserConnect";
 import { Dialogs } from "./dialogs/Dialogs";
@@ -16,9 +16,8 @@ import { DownloadTable } from "./DownloadTable";
 import { Onboarding } from "./Onboarding";
 import { PostActionBanner } from "./PostActionBanner";
 import { Sheets } from "./Sheets";
-import { Sidebar } from "./Sidebar";
 import { StatusBar } from "./StatusBar";
-import { ClassicToolbar, MenuBar, ThemeBanner, TitleBar } from "./DestinoChrome";
+import { MainToolbar, pasteToAdd, StatusTabs, TitleBar } from "./DestinoChrome";
 import { startActivityLog } from "../lib/activity";
 import { listIds } from "./useListing";
 import { IS_MAC, shortcutKey } from "../lib/platform";
@@ -29,13 +28,8 @@ const isTyping = (target: EventTarget | null) => {
 };
 
 export function MainWindow() {
-  const bottomOpen = useUi((s) => s.bottomOpen);
-  const bottomHeight = useUi((s) => s.bottomHeight);
   const dragOver = useUi((s) => s.dragOver);
-  // Settings › Appearance › "Compact view": just the list (no sidebar, details pane or tips).
-  const compact = useApp((s) => s.settings?.appearance.compactView ?? false);
-  const detailsOpen = bottomOpen && !compact;
-  const rail = useUi((s) => s.sidebarCollapsed);
+  const drawer = useUi((s) => s.drawer);
 
   useEffect(() => {
     // Shown after the first paint, unless Prism started in the background (autostart) or
@@ -93,20 +87,18 @@ export function MainWindow() {
   };
 
   return (
-    <div className={`win canvas dd-main${compact ? " win--compact" : rail ? " win--rail" : ""}`} onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}>
-      <TitleBar />
-      <MenuBar />
-      <ThemeBanner />
-      <ClassicToolbar />
+    <div className={`win canvas dd-main dd-v11${drawer ? " has-drawer" : ""}`} onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}>
+      <TitleBar menus />
+      <MainToolbar />
+      <StatusTabs />
       <div className="dd-body">
-        {!compact && !rail && <Sidebar />}
-        <main className="sheet" style={{ ["--bottom-h" as string]: detailsOpen ? `${bottomHeight}px` : "0px" }}>
+        <main className="sheet">
           <div className="banner-stack">
-            {!compact && <ConnectBanner onOpen={() => useUi.getState().openSheet({ kind: "settings", section: "browser" })} />}
+            <ConnectBanner onOpen={() => useUi.getState().openSheet({ kind: "settings", section: "browser" })} />
           </div>
           <DownloadTable />
-          {!compact && <BottomPane />}
         </main>
+        <DetailsDrawer />
       </div>
       <StatusBar />
       <PostActionBanner />
@@ -167,6 +159,7 @@ function useGlobalShortcuts() {
       else if (ctrl && k === "l") void actions.toggleLimiter();
       else if (e.key === "F2" && sel.length) ui.openDialog({ kind: "properties", id: sel[sel.length - 1] });
       else if (isTyping(e.target)) handled = false;
+      else if (ctrl && k === "v" && !e.shiftKey) void pasteToAdd();
       else if (ctrl && k === "a") useApp.getState().select(listIds(useApp.getState(), ui.filter));
       else if (e.key === "Delete" && sel.length) actions.requestDelete(sel, e.shiftKey);
       // A Mac keyboard has no Delete or F2 key: ⌘⌫ deletes (like Move to Trash in Finder) and ⌘I

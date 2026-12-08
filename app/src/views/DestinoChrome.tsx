@@ -1,29 +1,25 @@
-// Destino Downloader — moldura da janela principal: barra de título de vidro e metal, menu
-// clássico (Arquivo, Downloads, Ações, Ferramentas, Visualizar, Ajuda), faixa temática e a barra
-// de ferramentas com ícones coloridos. Tudo chama as ações reais do programa.
+// Destino Downloader 1.1 — moldura da janela principal: barra de título com os menus, a barra
+// com o botão Adicionar e a busca, e as abas de situação. Tudo chama as ações reais do programa.
 
 import { useEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { openMenuAt } from "../components/MenuHost";
-import { GlossIcon, type GlossName } from "../components/GlossIcons";
 import { LogoMark } from "../components/LogoMark";
 import { Icon } from "../design/icons";
 import { actions, patchSettings } from "../lib/actions";
 import { api } from "../lib/api";
-import { COLUMNS, toggleColumn, type ColumnKey } from "../lib/columns";
 import { formatBytes } from "../lib/format";
 import { t, tk } from "../lib/i18n";
 import { keyLabel } from "../lib/platform";
-import { canPause, canResume, displayName, looksLikeUrl } from "../lib/present";
+import { canPause, canResume, categoryIcon, displayName, looksLikeUrl } from "../lib/present";
 import { hexEncode } from "../lib/route";
-import { useApp } from "../lib/store";
+import { counts, useApp, useCategoriesShown, type View } from "../lib/store";
 import { openTools, selectedMediaPaths } from "../lib/tools";
 import { attempt, toast, useUi } from "../lib/ui";
 import type { MenuEntry } from "../lib/ui";
 import { pickFile, readClipboardText, win } from "../lib/win";
 
 export const APP_NAME = "Destino Downloader";
-export const SLOGAN = "Seu destino. Suas regras. Seus downloads.";
 
 // ---------------------------------------------------------------------------------------
 // Ações compartilhadas pelo menu e pela barra de ferramentas
@@ -63,9 +59,9 @@ export const ddActions = {
 };
 
 // ---------------------------------------------------------------------------------------
-// Barra de título
+// Barra de título: ícone, nome, os menus e os botões da janela (Destino 1.1: numa linha só)
 
-export function TitleBar({ title = APP_NAME }: { title?: string }) {
+export function TitleBar({ title = APP_NAME, menus = false }: { title?: string; menus?: boolean }) {
   const [max, setMax] = useState(false);
   useEffect(() => {
     let off: (() => void) | undefined;
@@ -73,36 +69,44 @@ export function TitleBar({ title = APP_NAME }: { title?: string }) {
     void win.onResized(() => void win.isMaximized().then(setMax)).then((u) => (off = u));
     return () => off?.();
   }, []);
+  const brand = title === APP_NAME;
   return (
     <div className="dd-titlebar" data-tauri-drag-region onDoubleClick={() => void win.toggleMaximize()}>
       <span className="dd-titlebar__icon" data-tauri-drag-region>
-        <LogoMark size={18} />
+        <LogoMark size={20} />
       </span>
       <span className="dd-titlebar__text" data-tauri-drag-region>
-        {title}
+        {brand ? (
+          <>
+            Destino <span className="dd-titlebar__accent">Downloader</span>
+          </>
+        ) : (
+          title
+        )}
       </span>
+      {menus && <MenuBar />}
       <span className="spacer" data-tauri-drag-region />
       <div className="dd-caps" onDoubleClick={(e) => e.stopPropagation()}>
         <button type="button" className="dd-cap" aria-label={t("Minimize")} data-tip={t("Minimize")} onClick={() => void win.minimize()}>
           <svg width="10" height="10" aria-hidden="true">
-            <rect x="1" y="6.5" width="8" height="2.2" fill="currentColor" />
+            <rect x="1" y="5" width="8" height="1.2" fill="currentColor" />
           </svg>
         </button>
         <button type="button" className="dd-cap" aria-label={max ? t("Restore") : t("Maximize")} data-tip={max ? t("Restore") : t("Maximize")} onClick={() => void win.toggleMaximize()}>
           {max ? (
             <svg width="10" height="10" aria-hidden="true">
-              <rect x="1" y="3" width="6" height="6" fill="none" stroke="currentColor" strokeWidth="1.5" />
-              <path d="M3 3V1h6v6H7" fill="none" stroke="currentColor" strokeWidth="1.5" />
+              <rect x="1" y="3" width="6" height="6" fill="none" stroke="currentColor" strokeWidth="1.1" />
+              <path d="M3 3V1h6v6H7" fill="none" stroke="currentColor" strokeWidth="1.1" />
             </svg>
           ) : (
             <svg width="10" height="10" aria-hidden="true">
-              <rect x="1" y="1" width="8" height="8" fill="none" stroke="currentColor" strokeWidth="1.6" />
+              <rect x="1" y="1" width="8" height="8" fill="none" stroke="currentColor" strokeWidth="1.1" />
             </svg>
           )}
         </button>
         <button type="button" className="dd-cap dd-cap--close" aria-label={t("Close to tray")} data-tip={t("Close to tray")} onClick={() => void win.close()}>
           <svg width="10" height="10" aria-hidden="true">
-            <path d="M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="currentColor" strokeWidth="1.9" />
+            <path d="M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="currentColor" strokeWidth="1.2" />
           </svg>
         </button>
       </div>
@@ -111,9 +115,9 @@ export function TitleBar({ title = APP_NAME }: { title?: string }) {
 }
 
 // ---------------------------------------------------------------------------------------
-// Menu superior
+// Menus (dentro da barra de título)
 
-type MenuId = "file" | "downloads" | "actions" | "tools" | "view" | "help";
+type MenuId = "file" | "downloads" | "actions" | "tools" | "help";
 
 function menuEntries(id: MenuId): MenuEntry[] {
   const st = useApp.getState();
@@ -175,36 +179,17 @@ function menuEntries(id: MenuId): MenuEntry[] {
         { label: t("Make smaller…"), icon: "shrink", onSelect: () => openTools({ tab: "shrink", paths: selectedMediaPaths() }) },
         { label: t("AI models (Hugging Face)…"), icon: "model", onSelect: () => void attempt(api.openWindow("model")) },
         { separator: true },
-        { label: t("Browser integration…"), icon: "browser", onSelect: () => ddActions.options("browser") },
-        { label: t("Options…"), icon: "options", kbd: "Ctrl ,", onSelect: () => ddActions.options() },
-      ];
-    case "view": {
-      const a = s?.appearance;
-      const visible = a?.visibleColumns ?? [];
-      return [
-        { label: t("Sidebar"), checked: !ui.sidebarCollapsed, onSelect: () => ui.setSidebarCollapsed(!ui.sidebarCollapsed) },
-        { label: t("Details pane"), checked: ui.bottomOpen, onSelect: () => ui.setBottom({ bottomOpen: !ui.bottomOpen }) },
-        { label: t("Theme banner"), checked: a?.showBanner ?? true, onSelect: () => void patchSettings({ appearance: { showBanner: !(a?.showBanner ?? true) } }) },
-        { label: t("Compact mode"), checked: !!a?.compactView, onSelect: () => void patchSettings({ appearance: { compactView: !a?.compactView } }) },
-        { label: t("Compact rows"), checked: a?.density === "compact", onSelect: () => void patchSettings({ appearance: { density: a?.density === "compact" ? "comfortable" : "compact" } }) },
-        {
-          label: t("Columns"),
-          icon: "columns",
-          submenu: COLUMNS.filter((c) => c.key !== "name").map((c) => ({
-            label: t(c.label),
-            checked: visible.includes(c.key),
-            onSelect: () => void patchSettings({ appearance: { visibleColumns: toggleColumn(visible, c.key as ColumnKey) } }),
-          })),
-        },
+        { separator: true },
+        { label: t("Compact rows"), checked: s?.appearance.density === "compact", onSelect: () => void patchSettings({ appearance: { density: s?.appearance.density === "compact" ? "comfortable" : "compact" } }) },
         {
           label: t("Interface size"),
           icon: "monitor",
-          submenu: [100, 125, 150, 175, 200].map((v) => ({ label: `${v}%`, checked: (a?.uiScale ?? 100) === v, onSelect: () => void patchSettings({ appearance: { uiScale: v } }) })),
+          submenu: [100, 125, 150, 175, 200].map((v) => ({ label: `${v}%`, checked: (s?.appearance.uiScale ?? 100) === v, onSelect: () => void patchSettings({ appearance: { uiScale: v } }) })),
         },
         { separator: true },
-        { label: t("Appearance…"), icon: "eye", onSelect: () => ddActions.options("appearance") },
+        { label: t("Browser integration…"), icon: "browser", onSelect: () => ddActions.options("browser") },
+        { label: t("Options…"), icon: "options", kbd: "Ctrl ,", onSelect: () => ddActions.options() },
       ];
-    }
     case "help":
       return [
         { label: t("Keyboard shortcuts"), icon: "list", onSelect: () => ddActions.options("shortcuts") },
@@ -218,14 +203,13 @@ const MENUS: [MenuId, string][] = [
   ["downloads", tk("Downloads")],
   ["actions", tk("Actions")],
   ["tools", tk("Tools")],
-  ["view", tk("View")],
   ["help", tk("Help")],
 ];
 
 export function MenuBar() {
   const open = (id: MenuId, el: HTMLElement) => openMenuAt(el, menuEntries(id));
   return (
-    <nav className="dd-menubar" aria-label={t("Menu")} data-tauri-drag-region>
+    <nav className="dd-menubar" aria-label={t("Menu")} onDoubleClick={(e) => e.stopPropagation()}>
       {MENUS.map(([id, label]) => (
         <button
           key={id}
@@ -243,88 +227,154 @@ export function MenuBar() {
           {t(label)}
         </button>
       ))}
-      <span className="spacer" data-tauri-drag-region />
     </nav>
   );
 }
 
 // ---------------------------------------------------------------------------------------
-// Faixa temática (pode ser recolhida em Visualizar ou em Opções › Aparência)
+// Barra de ferramentas (Destino 1.1): um botão Adicionar, a busca e poucos atalhos
 
-export function ThemeBanner() {
-  const show = useApp((s) => s.settings?.appearance.showBanner ?? true);
-  const compact = useApp((s) => s.settings?.appearance.compactView ?? false);
-  if (!show || compact) return null;
+/** Tudo o que entra no programa, num lugar só. */
+export function addMenu(): MenuEntry[] {
+  const night = nightQueue();
+  return [
+    { label: t("Paste link"), icon: "link", kbd: "Ctrl V", onSelect: () => void pasteToAdd() },
+    { label: t("Add link…"), icon: "add-url", kbd: "Ctrl N", onSelect: actions.openAddUrl },
+    { label: t("Open .torrent file…"), icon: "magnet", onSelect: () => void ddActions.addTorrent() },
+    { label: t("Several links at once…"), icon: "batch", onSelect: ddActions.captureLinks },
+    { label: t("Video from a page…"), icon: "video", onSelect: () => void ddActions.downloadVideo() },
+    ...(night ? ([{ separator: true }, { label: t("Night queue ({time})…", { time: night.schedule.startTime ?? "" }), icon: "moon", onSelect: ddActions.scheduler }] as MenuEntry[]) : []),
+  ];
+}
+
+/** A fila com horário marcado (a "Madrugada"), se houver. */
+function nightQueue() {
+  return useApp.getState().queues.find((q) => q.schedule.enabled && q.schedule.startTime) ?? null;
+}
+
+/** Ctrl+V fora de um campo de texto, ou "Colar link": baixa o que estiver copiado. */
+export async function pasteToAdd(): Promise<void> {
+  const text = (await readClipboardText().catch(() => "")).trim();
+  if (!text) {
+    actions.openAddUrl();
+    return;
+  }
+  const lines = text.split(/\s+/).filter((l) => looksLikeUrl(l));
+  if (lines.length > 1) await attempt(api.batchFromText(lines.join("\n")), t("Could not add the links"));
+  else if (lines.length === 1) await actions.addUrl(lines[0]);
+  else {
+    actions.openAddUrl();
+    toast(t("No link copied"), { body: t("Copy a download link, a magnet link or a video page and try again.") });
+  }
+}
+
+export function MainToolbar() {
+  const anyActive = useApp((s) => Object.values(s.items).some((i) => !i.trashed && canPause(s.progress[i.id]?.status ?? i.status)));
+  const anyStopped = useApp((s) => Object.values(s.items).some((i) => !i.trashed && canResume(s.progress[i.id]?.status ?? i.status)));
+  const night = useApp(useShallow((s) => {
+    const q = s.queues.find((x) => x.schedule.enabled && x.schedule.startTime);
+    return q ? { name: displayName(q.name), time: q.schedule.startTime ?? "", running: q.running } : null;
+  }));
   return (
-    <div className="dd-banner" data-tauri-drag-region>
-      <span className="dd-banner__emblem" data-tauri-drag-region>
-        <LogoMark size={58} />
-      </span>
-      <div className="dd-banner__name" data-tauri-drag-region>
-        <span className="dd-banner__w1">Destino</span>
-        <span className="dd-banner__w2">Downloader</span>
+    <header className="dd-bar" role="toolbar" aria-label={t("Download actions")}>
+      <div className="dd-add">
+        <button type="button" className="dd-add__main" data-tip={t("Paste a link or open the add window")} data-kbd="Ctrl V" onClick={() => void pasteToAdd()}>
+          <Icon name="plus" size={18} strokeWidth={2.4} />
+          {t("Add")}
+        </button>
+        <button type="button" className="dd-add__more" aria-label={t("More ways to add")} aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget.parentElement as HTMLElement, addMenu())}>
+          <Icon name="chevron-down" size={15} strokeWidth={2.4} />
+        </button>
       </div>
-      <span className="dd-banner__rule" aria-hidden="true" />
-      <span className="dd-banner__slogan" data-tauri-drag-region>
-        {SLOGAN}
-      </span>
-      <span className="spacer" data-tauri-drag-region />
-      <button type="button" className="dd-banner__hide" aria-label={t("Hide the theme banner")} data-tip={t("Hide the theme banner")} onClick={() => void patchSettings({ appearance: { showBanner: false } })}>
-        <Icon name="chevron-up" size={14} strokeWidth={2.2} />
+      <SearchField />
+      <span className="spacer" />
+      {night && (
+        <button type="button" className="dd-chip" data-tip={t("Downloads in this queue start by themselves at this time")} onClick={ddActions.scheduler}>
+          <Icon name="moon" size={15} />
+          {night.running ? t("{name} running", { name: night.name }) : `${night.name} · ${night.time}`}
+        </button>
+      )}
+      {anyActive ? (
+        <button type="button" className="dd-ibtn" aria-label={t("Pause all")} data-tip={t("Pause all")} onClick={actions.pauseAll}>
+          <Icon name="pause" size={18} />
+        </button>
+      ) : (
+        <button type="button" className="dd-ibtn" aria-label={t("Resume all")} data-tip={t("Resume all")} disabled={!anyStopped} onClick={actions.resumeAll}>
+          <Icon name="resume" size={18} />
+        </button>
+      )}
+      <button type="button" className="dd-ibtn" aria-label={t("Open the downloads folder")} data-tip={t("Open the downloads folder")} onClick={ddActions.openFolder}>
+        <Icon name="folder-open" size={18} />
       </button>
+      <button type="button" className="dd-ibtn" aria-label={t("Options")} data-tip={t("Options")} data-kbd="Ctrl ," onClick={() => ddActions.options()}>
+        <Icon name="settings" size={18} />
+      </button>
+    </header>
+  );
+}
+
+// ---------------------------------------------------------------------------------------
+// Abas de situação + filtro de tipo (no lugar da barra lateral)
+
+type TabId = "all" | "downloading" | "waiting" | "finished" | "failed" | "trash";
+const TABS: { id: TabId; label: string }[] = [
+  { id: "all", label: tk("All") },
+  { id: "downloading", label: tk("Downloading") },
+  { id: "waiting", label: tk("In the queue") },
+  { id: "finished", label: tk("Finished downloads") },
+  { id: "failed", label: tk("With errors") },
+  { id: "trash", label: tk("Trash") },
+];
+
+const viewOf = (id: TabId): View => (id === "all" ? { kind: "all" } : id === "trash" ? { kind: "trash" } : { kind: "status", id });
+const tabOf = (v: View): TabId | null =>
+  v.kind === "all" ? "all" : v.kind === "trash" ? "trash" : v.kind === "status" && (["downloading", "waiting", "finished", "failed"] as string[]).includes(v.id) ? (v.id as TabId) : null;
+
+export function StatusTabs() {
+  const view = useApp((s) => s.view);
+  const n = useApp(useShallow((s) => {
+    const c = counts(s);
+    return { all: c.all, downloading: c.downloading, waiting: c.waiting, finished: c.finished, failed: c.failed, trash: c.trash };
+  }));
+  const catFilter = useApp((s) => s.catFilter);
+  const cats = useApp((s) => s.categories);
+  const showCats = useCategoriesShown();
+  const cur = tabOf(view) ?? "all";
+  const typeLabel = catFilter ? displayName(cats.find((c) => c.id === catFilter)?.name ?? catFilter) : t("All types");
+  const typeMenu = (): MenuEntry[] => [
+    { label: t("All types"), checked: !catFilter, onSelect: () => useApp.getState().setCatFilter(null) },
+    { separator: true },
+    ...cats.map((c) => ({ label: displayName(c.name), icon: categoryIcon(c), checked: catFilter === c.id, onSelect: () => useApp.getState().setCatFilter(c.id) })),
+  ];
+  return (
+    <div className="dd-tabs" role="tablist" aria-label={t("Show")}>
+      {TABS.filter((x) => x.id === "all" || x.id === cur || n[x.id] > 0).map((x) => (
+        <button
+          key={x.id}
+          type="button"
+          role="tab"
+          aria-selected={cur === x.id}
+          className={`dd-tab${cur === x.id ? " on" : ""}${x.id === "failed" ? " dd-tab--err" : ""}`}
+          onClick={() => useApp.getState().setView(viewOf(x.id))}
+        >
+          {t(x.label)}
+          <b>{n[x.id]}</b>
+        </button>
+      ))}
+      <span className="spacer" />
+      {showCats && (
+        <button type="button" className={`dd-typefilter${catFilter ? " on" : ""}`} aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, typeMenu())}>
+          <Icon name="filter" size={14} />
+          {typeLabel}
+          <Icon name="chevron-down" size={13} />
+        </button>
+      )}
     </div>
   );
 }
 
 // ---------------------------------------------------------------------------------------
-// Barra de ferramentas clássica
-
-function ToolButton({ icon, label, tip, kbd, disabled, primary, pressed, onClick }: { icon: GlossName; label: string; tip?: string; kbd?: string; disabled?: boolean; primary?: boolean; pressed?: boolean; onClick: () => void }) {
-  const size = useApp((s) => ({ small: 24, medium: 30, large: 38 })[s.settings?.appearance.iconSize ?? "medium"] ?? 30);
-  return (
-    <button
-      type="button"
-      className={`dd-tool${primary ? " dd-tool--primary" : ""}`}
-      disabled={disabled}
-      aria-pressed={pressed}
-      data-tip={tip ?? label}
-      data-kbd={kbd}
-      onClick={onClick}
-    >
-      <GlossIcon name={icon} size={size} />
-      <span className="dd-tool__label">{label}</span>
-    </button>
-  );
-}
-
-export function ClassicToolbar() {
-  const selection = useApp((s) => s.selection);
-  const sel = useApp(useShallow((s) => s.selection.map((id) => s.items[id]).filter(Boolean)));
-  const hasStoppable = useApp((s) => Object.values(s.items).some((i) => canPause(i.status)));
-  const anyResumable = sel.some((i) => canResume(i.status) || i.status === "queued");
-  const anyPausable = sel.some((i) => canPause(i.status));
-  return (
-    <header className="dd-toolbar" role="toolbar" aria-label={t("Download actions")}>
-      <div className="dd-toolbar__tools">
-        <ToolButton icon="add-link" label={t("Add link")} tip={t("Add a download address")} kbd="Ctrl N" primary onClick={actions.openAddUrl} />
-        <ToolButton icon="add-torrent" label={t("Add torrent")} tip={t("Open a .torrent file (magnet links: Add link)")} onClick={() => void ddActions.addTorrent()} />
-        <ToolButton icon="capture" label={t("Capture links")} tip={t("Paste many links at once")} onClick={ddActions.captureLinks} />
-        <ToolButton icon="video" label={t("Download video")} tip={t("Uses the copied video link")} onClick={() => void ddActions.downloadVideo()} />
-        <span className="dd-sep" />
-        <ToolButton icon="resume" label={t("Resume")} kbd="Space" disabled={!anyResumable} onClick={() => actions.resume(selection)} />
-        <ToolButton icon="pause" label={t("Pause")} kbd="Space" disabled={!anyPausable} onClick={() => actions.pause(selection)} />
-        <ToolButton icon="stop" label={t("Stop all")} disabled={!hasStoppable} onClick={actions.pauseAll} />
-        <ToolButton icon="delete" label={t("Delete")} kbd="Del" disabled={!selection.length} onClick={() => actions.requestDelete(selection)} />
-        <span className="dd-sep" />
-        <ToolButton icon="open-folder" label={t("Open folder")} tip={selection.length ? t("Show the selected file in its folder") : t("Open the downloads folder")} onClick={ddActions.openFolder} />
-        <ToolButton icon="scheduler" label={t("Scheduler")} onClick={ddActions.scheduler} />
-        <ToolButton icon="options" label={t("Options")} kbd="Ctrl ," onClick={() => ddActions.options()} />
-      </div>
-      <span className="spacer" />
-      <SearchField />
-    </header>
-  );
-}
+// Busca
 
 function SearchField() {
   const search = useApp((s) => s.search);

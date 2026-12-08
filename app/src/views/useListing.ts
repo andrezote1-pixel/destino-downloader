@@ -42,6 +42,7 @@ export function useViewTitle(): string {
           paused: t("Paused"),
           queued: t("In the queue"),
           scheduled: t("Scheduled"),
+          waiting: t("In the queue"),
         }[v.id];
       case "category":
         return displayName(s.categories.find((c) => c.id === v.id)?.name ?? t("Category"));

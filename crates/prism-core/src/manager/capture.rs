@@ -2080,6 +2080,7 @@ pub(crate) fn readable_probe_error(raw: &str) -> String {
 }
 
 /// `a` is an older version than `b` (dotted numbers; anything unparsable compares as 0).
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn version_older(a: &str, b: &str) -> bool {
     let parse = |v: &str| -> Vec<u64> {
         v.trim()

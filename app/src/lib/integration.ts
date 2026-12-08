@@ -6,6 +6,6 @@ import type { IntegrationStatus } from "./api";
  * another Prism copy (its row says "Needs repair") — also while another browser is connected.
  */
 export function needsRepair(status: IntegrationStatus | null): boolean {
-  if (!status?.extensionConnected || status.extensionOutdated) return true;
+  if (!status?.extensionConnected) return true;
   return status.browsers.some((b) => b.installed && b.supported !== false && !(b.registered && b.pointsToThisHost));
 }

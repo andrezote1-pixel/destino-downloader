@@ -45,7 +45,7 @@ export const SECTIONS: Section[] = (
     { id: "advanced", label: tk("Advanced"), icon: "options" },
     { id: "shortcuts", label: tk("Keyboard shortcuts"), icon: "list" },
     { id: "statistics", label: tk("Statistics"), icon: "stats" },
-    { id: "about", label: tk("About Prism"), icon: "info" },
+    { id: "about", label: tk("About Destino Downloader"), icon: "info" },
   ] as Section[]
 ).filter((x) => !(x.id === "browser" && demoHost())); // the website's live demo has no browser to connect
 
@@ -117,8 +117,24 @@ function useSearchHits(body: RefObject<HTMLDivElement | null>, query: string, cu
   }, [body, query, cur, s]);
 }
 
+/** Destino 1.1: as 19 seções viram 6 páginas. Em cada página a primeira parte fica aberta e as
+ *  técnicas ficam dobradas ("Mais…"), abrindo sozinhas numa busca ou num atalho para elas. */
+type Page = { id: string; label: string; icon: IconName; parts: string[] };
+const PAGES: Page[] = (
+  [
+    { id: "general", label: tk("General"), icon: "settings", parts: ["general", "sounds", "about"] },
+    { id: "downloads", label: tk("Downloads"), icon: "download", parts: ["downloads", "capture", "categories"] },
+    { id: "browser", label: tk("Browser"), icon: "browser", parts: ["browser", "video"] },
+    { id: "speed", label: tk("Speed and schedule"), icon: "speed-limiter", parts: ["speed", "scheduler"] },
+    { id: "appearance", label: tk("Appearance"), icon: "sun", parts: ["appearance", "shortcuts"] },
+    { id: "advanced", label: tk("Advanced"), icon: "options", parts: ["advanced", "connection", "proxy", "security", "models", "automation", "statistics"] },
+  ] as Page[]
+).map((p) => ({ ...p, parts: p.parts.filter((id) => SECTIONS.some((x) => x.id === id)) }));
+const pageOf = (section: string) => PAGES.find((p) => p.parts.includes(section)) ?? PAGES[0];
+
 export function SettingsSheet({ section }: { section?: string }) {
-  const [cur, setCur] = useState(section ?? "general");
+  const [cur, setCur] = useState(pageOf(section ?? "general").id);
+  const [want, setWant] = useState(section ?? "");
   const [q, setQ] = useState("");
   const s = useApp((st) => st.settings);
   const query = fold(q.trim());
@@ -126,8 +142,13 @@ export function SettingsSheet({ section }: { section?: string }) {
   const body = useRef<HTMLDivElement>(null);
   useSearchHits(body, query, cur, s);
   if (!s) return null;
-  const list = query ? SECTIONS.filter((x) => fold(t(x.label)).includes(query) || index?.get(x.id)?.some((text) => text.includes(query))) : SECTIONS;
-  const meta = SECTIONS.find((x) => x.id === cur) ?? SECTIONS[0];
+  const partHits = (id: string) => fold(t(SECTIONS.find((x) => x.id === id)?.label ?? "")).includes(query) || !!index?.get(id)?.some((text) => text.includes(query));
+  const list = query ? PAGES.filter((p) => fold(t(p.label)).includes(query) || p.parts.some(partHits)) : PAGES;
+  const page = PAGES.find((x) => x.id === cur) ?? PAGES[0];
+  const go = (id: string) => {
+    setCur(id);
+    setWant("");
+  };
   return (
     <div className="settings">
       <aside className="snav">
@@ -139,7 +160,7 @@ export function SettingsSheet({ section }: { section?: string }) {
             value={q}
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && query && list.length) setCur(list[0].id);
+              if (e.key === "Enter" && query && list.length) go(list[0].id);
               // Esc clears the search first; the next one closes Settings.
               if (e.key === "Escape" && q) {
                 e.stopPropagation();
@@ -156,20 +177,34 @@ export function SettingsSheet({ section }: { section?: string }) {
         <nav aria-label={t("Settings sections")}>
           {!list.length && <p className="snav__none">{t("No matches for “{search}”", { search: q.trim() })}</p>}
           {list.map((x) => (
-            <div key={x.id}>
-              {x.group && !query && <div className="grp" />}
-              <button type="button" className="side-item" aria-current={x.id === cur ? "true" : undefined} onClick={() => setCur(x.id)}>
-                <Icon name={x.icon} size={16} />
-                <span className="side-item__label">{t(x.label)}</span>
-              </button>
-            </div>
+            <button key={x.id} type="button" className="side-item" aria-current={x.id === cur ? "true" : undefined} onClick={() => go(x.id)}>
+              <Icon name={x.icon} size={16} />
+              <span className="side-item__label">{t(x.label)}</span>
+            </button>
           ))}
         </nav>
       </aside>
-      <section className="scontent" aria-label={t(meta.label)}>
+      <section className="scontent" aria-label={t(page.label)}>
         <div className="sbody" key={cur} ref={body}>
-          <h1>{t(meta.label)}</h1>
-          <SectionBody id={cur} s={s} />
+          <h1>{t(page.label)}</h1>
+          <SectionBody id={page.parts[0]} s={s} />
+          {page.parts.slice(1).map((id) => {
+            const meta = SECTIONS.find((x) => x.id === id);
+            if (!meta) return null;
+            const open = want === id || (!!query && partHits(id));
+            return (
+              <details key={`${id}${open ? "-open" : ""}`} className="sfold" open={open}>
+                <summary>
+                  <Icon name={meta.icon} size={16} />
+                  {t(meta.label)}
+                  <Icon name="chevron-down" size={15} className="sfold__chev" />
+                </summary>
+                <div className="sfold__body">
+                  <SectionBody id={id} s={s} />
+                </div>
+              </details>
+            );
+          })}
         </div>
       </section>
     </div>
@@ -1040,16 +1075,14 @@ function BrowserIntegration() {
         <div>
           <b>
             {status?.extensionOutdated
-              ? t("The browser runs an older extension ({version}, Prism is {appVersion})", { version: status.extensionVersion ?? "", appVersion: status.appVersion ?? "" })
+              ? t("The browser still has the extension from another version ({version}; the program is {appVersion})", { version: status.extensionVersion ?? "", appVersion: status.appVersion ?? "" })
               : status?.extensionConnected
                 ? `${t("Extension connected")}${status.extensionVersion ? ` · ${status.extensionVersion}` : ""}`
                 : t("Extension not seen recently")}
           </b>
           <div className="t-small">
             {status?.extensionOutdated
-              ? status.extensionInstallType === "development"
-                ? t("This one was added by hand and doesn't update by itself. Prism's extension is now in the Chrome Web Store: remove this one and add it from the store (steps below).")
-                : t("Browsers don't reload an unpacked extension's files by themselves. Click ↻ Reload next to Prism on the extensions page, or restart the browser; if it stays old, remove it and load it again from the folder below.")
+              ? t("On chrome://extensions, click ↻ (Reload) on Destino Downloader once. From this version on it reloads by itself after each update.")
               : status?.lastSeen
                 ? (
                     <span data-tip={t("{date} · The extension checks in about once a minute while the browser is open, also when nothing is downloading.", { date: formatDate(status.lastSeen) })}>

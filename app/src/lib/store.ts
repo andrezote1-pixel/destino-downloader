@@ -28,7 +28,7 @@ export type View =
   | { kind: "trash" };
 
 /** Destino Downloader: os itens do grupo "Downloads" da barra lateral. */
-export type StatusView = "unfinished" | "finished" | "active" | "failed" | "downloading" | "paused" | "queued" | "scheduled";
+export type StatusView = "unfinished" | "finished" | "active" | "failed" | "downloading" | "paused" | "queued" | "scheduled" | "waiting";
 
 export type SortKey = "name" | "size" | "status" | "progress" | "speed" | "eta" | "added" | "lastTry" | "category" | "dir";
 
@@ -46,6 +46,8 @@ export interface AppState {
   selection: string[];
   anchor: string | null;
   search: string;
+  /** Destino 1.1: filtro "tipo" ao lado das abas (uma categoria), somado à aba escolhida. */
+  catFilter: string | null;
   sort: { key: SortKey; dir: 1 | -1 };
   postAction: { action: string; deadline: number } | null;
   /** Finished downloads whose file is gone from its folder (#225), checked by `refreshMissing`. */
@@ -56,6 +58,7 @@ export interface AppState {
   setView: (v: View) => void;
   select: (ids: string[], anchor?: string | null) => void;
   setSearch: (s: string) => void;
+  setCatFilter: (id: string | null) => void;
   setSort: (key: SortKey) => void;
   applySettings: (s: Settings) => void;
 }
@@ -82,6 +85,7 @@ export const useApp = create<AppState>((set, get) => ({
   selection: [],
   anchor: null,
   search: "",
+  catFilter: null,
   sort: { key: "added", dir: -1 },
   postAction: null,
   missing: {},
@@ -121,6 +125,7 @@ export const useApp = create<AppState>((set, get) => ({
   setView: (view) => set({ view, selection: [], anchor: null }),
   select: (ids, anchor) => set({ selection: ids, anchor: anchor === undefined ? get().anchor : anchor }),
   setSearch: (search) => set({ search }),
+  setCatFilter: (catFilter) => set({ catFilter, selection: [], anchor: null }),
   setSort: (key) => {
     const cur = get().sort;
     set({ sort: { key, dir: cur.key === key ? (cur.dir === 1 ? -1 : 1) : key === "name" ? 1 : -1 } });
@@ -326,6 +331,7 @@ export function visibleItems(st: AppState): DownloadItem[] {
         if (i.grabberProject !== view.id) return false;
         break;
     }
+    if (st.catFilter && view.kind !== "trash" && i.category !== st.catFilter) return false;
     if (q && !i.fileName.toLowerCase().includes(q) && !i.url.toLowerCase().includes(q) && !i.description.toLowerCase().includes(q))
       return false;
     return true;
@@ -384,6 +390,9 @@ export function matchesStatusView(st: Pick<AppState, "progress" | "queues">, i: 
       return status === "paused" || status === "idle";
     case "queued":
       return status === "queued";
+    case "waiting":
+      // Destino 1.1, aba "Na fila": esperando a vez, pausado ou parado.
+      return status === "queued" || status === "paused" || status === "idle";
     case "scheduled": {
       // Esperando numa fila com horário marcado.
       if (status === "completed" || isActive(status) || !i.queueId) return false;
@@ -394,7 +403,7 @@ export function matchesStatusView(st: Pick<AppState, "progress" | "queues">, i: 
 }
 
 export function counts(st: AppState) {
-  const c = { all: 0, unfinished: 0, finished: 0, active: 0, failed: 0, trash: 0, downloading: 0, paused: 0, queued: 0, scheduled: 0, byCategory: {} as Record<string, number>, byQueue: {} as Record<string, number> };
+  const c = { all: 0, unfinished: 0, finished: 0, active: 0, failed: 0, trash: 0, downloading: 0, paused: 0, queued: 0, scheduled: 0, waiting: 0, byCategory: {} as Record<string, number>, byQueue: {} as Record<string, number> };
   for (const i of Object.values(st.items)) {
     if (i.trashed) {
       c.trash++;
@@ -410,6 +419,7 @@ export function counts(st: AppState) {
       if (matchesStatusView(st, i, "paused")) c.paused++;
       if (matchesStatusView(st, i, "queued")) c.queued++;
       if (matchesStatusView(st, i, "scheduled")) c.scheduled++;
+      if (matchesStatusView(st, i, "waiting")) c.waiting++;
     }
     c.byCategory[i.category] = (c.byCategory[i.category] ?? 0) + 1;
     if (i.queueId) c.byQueue[i.queueId] = (c.byQueue[i.queueId] ?? 0) + 1;

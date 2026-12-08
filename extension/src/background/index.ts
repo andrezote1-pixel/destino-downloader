@@ -62,6 +62,23 @@ async function hello(noLaunch = true, forceSettings = false): Promise<void> {
     { noLaunch, timeoutMs: noLaunch ? 4000 : 12000 },
   );
   await applyAppSettings(reply.settings, reply.app?.version, forceSettings);
+  await reloadWhenTheAppMoved(kind, reply.app?.version);
+}
+
+/**
+ * Destino Downloader: a extensão vem junto com o programa e é carregada "sem compactação", então o
+ * navegador não troca os arquivos sozinho depois de uma atualização. Quando o programa diz que
+ * está noutra versão, ela se recarrega da pasta (uma vez por versão, para não ficar em laço se a
+ * pasta ainda tiver os arquivos antigos).
+ */
+async function reloadWhenTheAppMoved(kind: string | undefined, appVersion: string | undefined): Promise<void> {
+  if (kind !== 'development' || !appVersion || appVersion === EXTENSION_VERSION || !api.runtime.reload) return;
+  const key = 'destino.reloadedFor';
+  const store = api.storage.local;
+  const done = ((await store.get(key).catch(() => ({}))) as Record<string, unknown>)[key];
+  if (done === `${EXTENSION_VERSION}>${appVersion}`) return;
+  await store.set({ [key]: `${EXTENSION_VERSION}>${appVersion}` }).catch(() => {});
+  api.runtime.reload();
 }
 
 function helloQuietly(): void {

@@ -1,9 +1,9 @@
 // Pure presentation helpers: how an item's state, type and numbers are shown.
 
 import type { IconName } from "../design/icons/names";
-import { decimal, fileExtension, formatBytes, hostOf, percent } from "./format";
+import { decimal, fileExtension, formatAgo, formatBytes, formatDuration, hostOf, percent } from "./format";
 import { t, tk } from "./i18n";
-import type { Category, DownloadItem, Progress, Status } from "./types";
+import type { Category, DownloadItem, Progress, Queue, Status } from "./types";
 import { formatRange, ltr } from "./videoPart";
 
 export type Tone = "accent" | "success" | "warning" | "danger" | "info" | "neutral";
@@ -232,4 +232,67 @@ export function middleTruncate(name: string, max = 48): string {
   const ext = fileExtension(name);
   const tail = ext ? ext.length + 6 : 8;
   return `${name.slice(0, max - tail - 1)}…${name.slice(name.length - tail)}`;
+}
+
+// ---- Destino 1.1: frase de cada linha da lista ------------------------------------------
+
+const lowerFirst = (text: string) => text.charAt(0).toLocaleLowerCase() + text.slice(1);
+
+export type Health = { tone: "success" | "warning" | "danger"; text: string };
+
+/** Torrent: quantas pessoas estão enviando, numa frase que se explica sozinha. */
+export function torrentHealth(peers: number): Health {
+  if (peers >= 5) return { tone: "success", text: t("Good: {count} people sending", { count: peers }) };
+  if (peers >= 1) return { tone: "warning", text: peers === 1 ? t("Weak: 1 person sending") : t("Weak: {count} people sending", { count: peers }) };
+  return { tone: "danger", text: t("Stalled: nobody sending right now") };
+}
+
+/** O link parou de valer (HTTP 403/410 ou "expired"): a linha oferece "Renovar link". */
+export function isExpired(item: Pick<DownloadItem, "error" | "kind" | "status">): boolean {
+  return item.status === "failed" && item.kind !== "torrent" && /\b(403|410)\b|expired|expirou/i.test(item.error ?? "");
+}
+
+/** Uma frase curta sob o nome: "620 MB de 1,0 GB · faltam 2 min", "Pausado em 37% · …". */
+export function phraseOf(item: DownloadItem, progress: Progress | null | undefined, queues: Pick<Queue, "id" | "name" | "schedule" | "running">[] = []): string {
+  const status = progress?.status ?? item.status;
+  const p = progressOf(item, progress);
+  const of = p.total ? t("{done} of {total}", { done: formatBytes(p.done), total: formatBytes(p.total) }) : p.done ? formatBytes(p.done) : "";
+  const parts: string[] = [];
+  switch (status) {
+    case "downloading": {
+      if (of) parts.push(of);
+      if (progress?.etaSecs != null) parts.push(t("{time} left", { time: formatDuration(progress.etaSecs) }));
+      break;
+    }
+    case "connecting":
+      parts.push(t("Connecting…"));
+      break;
+    case "retrying":
+    case "processing":
+      parts.push(progress?.detail || statusView(item, progress).label);
+      break;
+    case "queued":
+    case "idle": {
+      const q = queues.find((x) => x.id === item.queueId);
+      if (q && q.schedule.enabled && q.schedule.startTime && !q.running)
+        parts.push(t("In the queue · starts at {time} ({queue})", { time: q.schedule.startTime, queue: displayName(q.name) }));
+      else parts.push(status === "idle" ? t("Stopped") : t("In the queue"));
+      if (of && p.done) parts.push(of);
+      break;
+    }
+    case "paused":
+      parts.push(p.pct != null ? t("Paused at {percent}", { percent: formatPct(p.pct) }) : t("Paused"));
+      if (of) parts.push(of);
+      break;
+    case "failed":
+      if (isExpired(item)) parts.push(p.pct != null && p.pct > 0 ? t("The link expired at {percent}", { percent: formatPct(p.pct) }) : t("The link expired"));
+      else parts.push(item.error || t("Failed"));
+      if (of && p.done) parts.push(of);
+      break;
+    case "completed":
+      parts.push(formatBytes(p.total ?? p.done));
+      parts.push(item.finishedAt ? t("finished {when}", { when: lowerFirst(formatAgo(item.finishedAt)) }) : t("finished"));
+      break;
+  }
+  return parts.filter(Boolean).join(" · ");
 }

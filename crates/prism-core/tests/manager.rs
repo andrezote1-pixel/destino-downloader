@@ -943,6 +943,9 @@ async fn stale_extension_reminder_follows_the_install_type() {
     core.handle(hello("1.0.0", None)).await;
     assert_eq!(core.extension_install_type(), None);
     assert!(core.extension_outdated());
+    // Destino: a different version, even a "newer" number from an earlier build, is stale too.
+    core.handle(hello("9.9.9", Some("development"))).await;
+    assert!(core.extension_outdated());
     // The app's own version is never outdated; what was seen last is kept across a restart.
     core.handle(hello(prism_core::APP_VERSION, Some("development")))
         .await;

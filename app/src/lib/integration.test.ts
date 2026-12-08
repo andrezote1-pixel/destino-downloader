@@ -18,10 +18,10 @@ const status = (browsers: BrowserIntegration[], over: Partial<IntegrationStatus>
 });
 
 describe("Repair in Settings › Browser integration", () => {
-  it("shows while no extension is connected or it's outdated", () => {
+  it("shows while no extension is connected (an outdated one needs a reload, not a repair)", () => {
     expect(needsRepair(null)).toBe(true);
     expect(needsRepair(status([row("chrome")], { extensionConnected: false }))).toBe(true);
-    expect(needsRepair(status([row("chrome")], { extensionOutdated: true }))).toBe(true);
+    expect(needsRepair(status([row("chrome")], { extensionOutdated: true }))).toBe(false);
   });
 
   it("shows for a browser that needs repair while another one is connected", () => {

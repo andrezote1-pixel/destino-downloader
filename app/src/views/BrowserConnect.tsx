@@ -463,14 +463,8 @@ export function ConnectBanner({ onOpen }: { onOpen: () => void }) {
               {outdated ? (
                 (
                   <span className="cbanner__txt">
-                    {tr("{older} ({version}, Prism is {appVersion}).", {
-                      older: <b>{t("Your browser still runs an older Prism extension")}</b>,
-                      version: status?.extensionVersion,
-                      appVersion: status?.appVersion,
-                    })}{" "}
-                    {OS === "mac"
-                      ? t("Reload it: on {page} click ↻ next to Prism, or restart the browser.", { page: "chrome://extensions" })
-                      : t("Reload it: on {page} or {page2} click ↻ next to Prism, or restart the browser.", { page: "chrome://extensions", page2: "edge://extensions" })}
+                    <b>{t("The Chrome extension needs a reload after this update.")}</b>{" "}
+                    {t("On chrome://extensions, click ↻ (Reload) on Destino Downloader once. From this version on it reloads by itself after each update.")}
                   </span>
                 )
               ) : (

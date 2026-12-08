@@ -1,47 +1,31 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Checkbox } from "../components/Controls";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { IconButton } from "../components/IconButton";
 import { openMenuAt } from "../components/MenuHost";
 import { FileTile, ProgressBar } from "../components/Visuals";
 import { Icon } from "../design/icons";
-import { actions, patchSettings } from "../lib/actions";
-import { type ColumnDef, type ColumnKey, fitColumns, gridTemplate, minRowWidth, moveColumn, resolveColumns } from "../lib/columns";
-import { formatBytes, formatDate, formatDuration, formatSpeed } from "../lib/format";
+import { actions } from "../lib/actions";
+import { formatSpeed } from "../lib/format";
 import { t } from "../lib/i18n";
-import { bytesLine, canPause, displayName, formatPct, metaLine, progressOf, statusView } from "../lib/present";
+import { canPause, formatPct, isExpired, phraseOf, progressOf, statusView, torrentHealth } from "../lib/present";
 import { shortcutKey } from "../lib/platform";
 import { clickSelect, dragSelect, type MoveKey, moveSelect } from "../lib/selection";
 import { api } from "../lib/api";
-import { useApp, useCategoriesShown } from "../lib/store";
+import { useApp } from "../lib/store";
 import { attempt, useUi } from "../lib/ui";
 import { EmptyState } from "./EmptyState";
 import { itemMenu } from "./itemMenu";
 import { useVisibleIds } from "./useListing";
 import { showInFolderLabel } from "../lib/platform";
 
-const ROW = { comfortable: 44, compact: 32 } as const;
+// Destino 1.1: cada download é uma linha com nome, barra e uma frase.
+const ROW = { comfortable: 76, compact: 62 } as const;
 
 export function DownloadTable() {
   const ids = useVisibleIds();
-  const visible = useApp((s) => s.settings?.appearance.visibleColumns);
   const density = useApp((s) => s.settings?.appearance.density ?? "comfortable");
-  const widths = useUi((s) => s.widths);
   const selection = useApp((s) => s.selection);
   const scrollRef = useRef<HTMLDivElement>(null);
-  // The list's width: the columns fit it, so it never scrolls sideways.
-  const [avail, setAvail] = useState(0);
-  useLayoutEffect(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    const measure = () => setAvail(el.clientWidth);
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  const fit = useMemo(() => fitColumns(resolveColumns(visible), widths, avail), [visible, widths, avail]);
-  const cols = fit.cols;
   const selected = useMemo(() => new Set(selection), [selection]);
   const rowH = ROW[density];
 
@@ -62,8 +46,6 @@ export function DownloadTable() {
     ids.forEach((id) => known.current!.add(id));
   }, [ids]);
 
-  const template = gridTemplate(cols, fit.widths);
-  const minWidth = minRowWidth(cols, fit.widths);
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     const st = useApp.getState();
@@ -163,7 +145,7 @@ export function DownloadTable() {
   };
 
   return (
-    <section className="table" style={{ ["--grid" as string]: template, ["--row-min" as string]: `${minWidth}px`, ["--row-h" as string]: `${rowH}px` }}>
+    <section className="table dd-list" style={{ ["--row-h" as string]: `${rowH}px` }}>
       <div
         ref={scrollRef}
         className="table__body"
@@ -181,7 +163,6 @@ export function DownloadTable() {
           startDragSelect(e, ctrl ? before : []);
         }}
       >
-        <Header cols={cols} ids={ids} />
         <div className="table__inner" style={{ height: virt.getTotalSize() }}>
           {virt.getVirtualItems().map((v) => {
             const id = ids[v.index];
@@ -191,7 +172,6 @@ export function DownloadTable() {
                 id={id}
                 index={v.index}
                 top={v.start}
-                cols={cols}
                 selected={selected.has(id)}
                 fresh={fresh.has(id)}
                 compact={density === "compact"}
@@ -207,112 +187,10 @@ export function DownloadTable() {
   );
 }
 
-function Header({ cols, ids }: { cols: ColumnDef[]; ids: string[] }) {
-  const sort = useApp((s) => s.sort);
-  // How many of the listed downloads are selected, for the select-all box (#227).
-  const picked = useApp((s) => {
-    if (!s.selection.length) return 0;
-    const sel = new Set(s.selection);
-    return ids.reduce((n, id) => n + (sel.has(id) ? 1 : 0), 0);
-  });
-  const all = ids.length > 0 && picked === ids.length;
-  const startResize = (e: React.PointerEvent, col: ColumnDef) => {
-    e.preventDefault();
-    e.stopPropagation();
-    const cell = (e.currentTarget as HTMLElement).parentElement!;
-    const startW = cell.getBoundingClientRect().width;
-    const x0 = e.clientX;
-    // The handle sits on the column's end edge: in a right-to-left layout that's its left side.
-    const dir = document.documentElement.dir === "rtl" ? -1 : 1;
-    const move = (ev: PointerEvent) => useUi.getState().setWidth(col.key, Math.max(col.min, startW + (ev.clientX - x0) * dir));
-    const up = () => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
-      document.body.classList.remove("is-resizing");
-    };
-    document.body.classList.add("is-resizing");
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", up);
-  };
-  // Dragging a header moves its column (#224): `drop` is the column it would land on. The click
-  // that ends a drag must not also sort, so it is swallowed once.
-  const [drag, setDrag] = useState<{ from: ColumnKey; drop: ColumnKey } | null>(null);
-  const dragged = useRef(false);
-  const startReorder = (e: React.PointerEvent, col: ColumnDef) => {
-    if (e.button !== 0) return;
-    const row = e.currentTarget.parentElement!;
-    const x0 = e.clientX;
-    let state: { from: ColumnKey; drop: ColumnKey } | null = null;
-    const move = (ev: PointerEvent) => {
-      if (!state && Math.abs(ev.clientX - x0) < 6) return;
-      let drop = col.key;
-      for (const cell of Array.from(row.querySelectorAll<HTMLElement>(".th[data-col]"))) {
-        const r = cell.getBoundingClientRect();
-        if (ev.clientX >= r.left && ev.clientX < r.right) drop = cell.dataset.col as ColumnKey;
-      }
-      if (state?.drop === drop) return;
-      if (!state) document.body.classList.add("is-reordering");
-      state = { from: col.key, drop };
-      setDrag(state);
-    };
-    const up = () => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
-      window.removeEventListener("pointercancel", up);
-      document.body.classList.remove("is-reordering");
-      setDrag(null);
-      if (!state) return;
-      dragged.current = true;
-      setTimeout(() => (dragged.current = false), 0);
-      if (state.drop === col.key) return;
-      const visible = useApp.getState().settings?.appearance.visibleColumns ?? [];
-      void patchSettings({ appearance: { visibleColumns: moveColumn(visible.length ? visible : cols.map((c) => c.key), col.key, state.drop) } });
-    };
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", up);
-    window.addEventListener("pointercancel", up);
-  };
-  return (
-    <div className="thead cols" role="row">
-      {/* Selects (or unselects) everything the list shows, like Ctrl+A (#227). */}
-      <div role="columnheader" aria-label={t("Selection")} className={`chk chk--all${picked ? " chk--some" : ""}`} onMouseDown={(e) => e.stopPropagation()}>
-        {ids.length > 0 && (
-          <Checkbox
-            checked={all}
-            indeterminate={picked > 0 && !all}
-            label={all ? t("Select none") : t("Select all")}
-            onChange={() => useApp.getState().select(all ? [] : ids)}
-          />
-        )}
-      </div>
-      {cols.map((c) => {
-        const active = c.sort && sort.key === c.sort;
-        return (
-          <div
-            key={c.key}
-            role="columnheader"
-            aria-sort={active ? (sort.dir === 1 ? "ascending" : "descending") : undefined}
-            data-col={c.key}
-            className={`th${c.align ? " num" : ""}${active ? " sorted" : ""}${c.sort ? " sortable" : ""}${drag?.from === c.key ? " th--drag" : ""}${drag && drag.drop === c.key && drag.from !== c.key ? (cols.findIndex((x) => x.key === drag.from) < cols.findIndex((x) => x.key === c.key) ? " th--drop th--drop-after" : " th--drop") : ""}`}
-            onPointerDown={(e) => startReorder(e, c)}
-            onClick={() => !dragged.current && c.sort && useApp.getState().setSort(c.sort)}
-          >
-            <span className="th__label">{t(c.label)}</span>
-            {active && <Icon name={sort.dir === 1 ? "chevron-up" : "chevron-down"} size={12} strokeWidth={2.2} />}
-            {c.key !== "name" && <span className="th__resize" onPointerDown={(e) => startResize(e, c)} onClick={(e) => e.stopPropagation()} aria-hidden="true" />}
-          </div>
-        );
-      })}
-      <div role="columnheader" aria-label={t("Actions")} />
-    </div>
-  );
-}
-
 interface RowProps {
   id: string;
   index: number;
   top: number;
-  cols: ColumnDef[];
   selected: boolean;
   fresh: boolean;
   compact: boolean;
@@ -352,143 +230,28 @@ function dragOutProps(id: string) {
   };
 }
 
-const Row = memo(function Row({ id, index, top, cols, selected, fresh, compact, onMouseDown, onContextMenu }: RowProps) {
+const Row = memo(function Row({ id, index, top, selected, fresh, compact, onMouseDown, onContextMenu }: RowProps) {
   const item = useApp((s) => s.items[id]);
   const progress = useApp((s) => s.progress[id]);
-  const categories = useApp((s) => s.categories);
-  const showCats = useCategoriesShown();
+  const queues = useApp((s) => s.queues);
   const gone = useApp((s) => !!s.missing[id]);
   if (!item) return null;
   const sv = statusView(item, progress);
   const p = progressOf(item, progress);
-  const statusShown = cols.some((c) => c.key === "status");
   const status = progress?.status ?? item.status;
   const live = status === "downloading";
-  // Finished, but the file is no longer where it was saved (#225): a quiet word under the name
-  // (a dot on the file's icon in compact rows); the status stays Completed.
-  const missing = gone && status === "completed";
-  const dragOut = CAN_DRAG_OUT && status === "completed" && !gone;
-
-  const cell = (c: ColumnDef) => {
-    switch (c.key) {
-      case "name":
-        return (
-          <div className="namecell" key="name">
-            <span
-              className={`row-lead${missing && compact ? " row-lead--missing" : ""}${dragOut ? " is-draggable" : ""}`}
-              data-tip={missing && compact ? t("Moved or deleted since it was downloaded.") : undefined}
-              {...(dragOut ? dragOutProps(id) : {})}
-            >
-              <FileTile item={item} size={compact ? 20 : 28} thumbWidth={compact ? 28 : 44} />
-            </span>
-            <div className="name">
-              <div className="name__t" title={item.fileName}>
-                {item.pinned && <Icon name="lock-closed" size={12} className="name__pin" title={t("Kept in list")} />}
-                {item.fileName}
-              </div>
-              {!compact && (
-                <div className="name__m">
-                  {missing && (
-                    <span className="name__missing" data-tip={t("Moved or deleted since it was downloaded.")}>
-                      {t("File missing")}
-                      {" · "}
-                    </span>
-                  )}
-                  {metaLine(item, showCats ? categories : [])}
-                </div>
-              )}
-            </div>
-          </div>
-        );
-      case "size":
-        return (
-          <div className="num" key="size">
-            {formatBytes(p.total ?? item.size)}
-          </div>
-        );
-      case "status":
-        return (
-          <div key="status" className={`st st--${sv.tone}`} data-tip={sv.detail !== sv.label ? sv.detail : undefined}>
-            <Icon name={sv.icon} size={13} strokeWidth={2} />
-            <span>{status === "failed" || status === "processing" ? sv.detail : sv.label}</span>
-          </div>
-        );
-      case "progress": {
-        const left = !statusShown && !live ? (
-          <span className={`st st--${sv.tone}`}>
-            <Icon name={sv.icon} size={12} strokeWidth={2} />
-            <span>{status === "paused" && p.pct != null ? t("Paused · {percent}", { percent: formatPct(p.pct) }) : sv.detail}</span>
-          </span>
-        ) : (
-          <b className={live ? undefined : "muted"}>{formatPct(p.pct)}</b>
-        );
-        return (
-          <div className="prog" key="progress">
-            <div className="prog__top">
-              {left}
-              {!compact && <span>{bytesLine(item, progress)}</span>}
-            </div>
-            <ProgressBar value={status === "processing" ? null : p.fraction} state={sv.bar} label={t("{name} progress", { name: item.fileName })} />
-          </div>
-        );
-      }
-      case "speed":
-        return (
-          <div className="num" key="speed">
-            {progress?.speed ? formatSpeed(progress.speed) : <span className="muted">—</span>}
-          </div>
-        );
-      case "eta":
-        return (
-          <div className="num" key="eta">
-            {progress?.etaSecs != null && live ? formatDuration(progress.etaSecs) : <span className="muted">—</span>}
-          </div>
-        );
-      case "connections": {
-        // Conexões em uso / pedidas (dados reais do motor; torrents: pessoas conectadas).
-        const conns = progress?.connections ?? 0;
-        return (
-          <div className="num" key="connections">
-            {live && conns > 0 ? (item.kind === "torrent" ? String(conns) : `${conns}/${Math.max(conns, item.connections)}`) : <span className="muted">—</span>}
-          </div>
-        );
-      }
-      case "lastTry":
-        return (
-          <div className="num muted cell-date" key="lastTry">
-            {formatDate(item.lastTryAt)}
-          </div>
-        );
-      case "added":
-        return (
-          <div className="num muted cell-date" key="added">
-            {formatDate(item.addedAt)}
-          </div>
-        );
-      case "saveDir":
-        return (
-          <div className="muted ellipsis t-mono path" key="saveDir" title={item.saveDir}>
-            {item.saveDir}
-          </div>
-        );
-      case "category":
-        return (
-          <div className="muted ellipsis" key="category">
-            {displayName(categories.find((x) => x.id === item.category)?.name ?? item.category)}
-          </div>
-        );
-      case "description":
-        return (
-          <div className="muted ellipsis" key="description" title={item.description}>
-            {item.description}
-          </div>
-        );
-    }
-  };
+  const done = status === "completed";
+  const failed = status === "failed";
+  const expired = isExpired(item);
+  const missing = gone && done;
+  const dragOut = CAN_DRAG_OUT && done && !gone;
+  const torrent = item.kind === "torrent";
+  const health = torrent && live ? torrentHealth(progress?.connections ?? 0) : null;
+  const phrase = phraseOf(item, progress, queues);
 
   return (
     <div
-      className={`row cols${selected ? " is-selected" : ""}${fresh ? " row--new" : ""}${index % 2 ? " row--alt" : ""}`}
+      className={`row dd-row${selected ? " is-selected" : ""}${fresh ? " row--new" : ""}${failed ? " dd-row--err" : ""}${done ? " dd-row--done" : ""}`}
       role="row"
       aria-rowindex={index + 1}
       aria-selected={selected}
@@ -498,44 +261,70 @@ const Row = memo(function Row({ id, index, top, cols, selected, fresh, compact, 
       onDoubleClick={() => actions.activate(id)}
       onContextMenu={(e) => onContextMenu(e, id)}
     >
-      {/* The row selects on mouse-down; the checkbox toggles on click. Without stopping the
-          mouse-down here a click would select the row and then immediately unselect it. */}
-      <div className="chk" onMouseDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
-        <Checkbox
-          checked={selected}
-          label={t("Select {name}", { name: item.fileName })}
-          onChange={() => {
-            const st = useApp.getState();
-            st.select(selected ? st.selection.filter((s) => s !== id) : [...st.selection, id], id);
-          }}
-        />
+      <span className={`dd-row__lead${failed ? " is-err" : ""}${dragOut ? " is-draggable" : ""}`} {...(dragOut ? dragOutProps(id) : {})}>
+        {failed ? <Icon name="warning" size={compact ? 18 : 20} /> : <FileTile item={item} size={compact ? 20 : 24} thumbWidth={compact ? 32 : 40} />}
+      </span>
+      <div className="dd-row__main">
+        <div className="dd-row__name" title={item.fileName}>
+          {item.pinned && <Icon name="lock-closed" size={12} className="name__pin" title={t("Kept in list")} />}
+          {item.fileName}
+        </div>
+        {!done && !failed && (
+          <ProgressBar value={status === "processing" ? null : p.fraction} state={sv.bar} size="thin" label={t("{name} progress", { name: item.fileName })} />
+        )}
+        <div className={`dd-row__phrase${failed ? " is-err" : ""}`}>
+          {done && <Icon name={missing ? "warning" : "status-completed"} size={13} className={missing ? "text-warning" : "text-success"} />}
+          {missing && <span className="text-warning">{t("File missing")} · </span>}
+          <span className="ellipsis">{phrase}</span>
+          {health && <span className={`dd-health dd-health--${health.tone}`}>· {health.text}</span>}
+        </div>
       </div>
-      {cols.map(cell)}
-      <div className="more">
-        <button
-          type="button"
-          className="more__btn"
-          aria-label={t("More actions")}
-          onMouseDown={(e) => e.stopPropagation()}
+      <div className="dd-row__speed tnum">
+        {live && progress?.speed ? (
+          <>
+            {formatSpeed(progress.speed)}
+            {!torrent && progress.connections > 0 && <small>{t("{count} connections", { count: progress.connections })}</small>}
+          </>
+        ) : null}
+      </div>
+      <div className="dd-row__cta" onMouseDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+        {done && !gone ? (
+          <button type="button" className="dd-link" onClick={() => actions.open(id)}>
+            {t("Open")}
+          </button>
+        ) : expired ? (
+          <button type="button" className="dd-link" onClick={() => useUi.getState().openDialog({ kind: "refreshUrl", id })}>
+            {t("Renew link")}
+          </button>
+        ) : failed ? (
+          <button type="button" className="dd-link" onClick={() => actions.resume([id])}>
+            {t("Try again")}
+          </button>
+        ) : live || status === "connecting" ? (
+          <span className="dd-row__pct tnum">{formatPct(p.pct)}</span>
+        ) : null}
+      </div>
+      <div className="dd-row__acts" onMouseDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+        {!done && !failed && (canPause(status) ? (
+          <IconButton icon="pause" label={t("Pause")} size={17} onClick={() => actions.pause([id])} />
+        ) : (
+          <IconButton icon="resume" label={t("Resume")} size={17} onClick={() => actions.resume([id])} />
+        ))}
+        {failed ? (
+          <IconButton icon="close" label={t("Delete")} size={17} onClick={() => actions.requestDelete([id])} />
+        ) : (
+          <IconButton icon="folder-open" label={showInFolderLabel()} size={17} onClick={() => actions.reveal(id)} />
+        )}
+        <IconButton
+          icon="more"
+          label={t("More actions")}
+          size={17}
           onClick={(e) => {
             const st = useApp.getState();
             const target = st.selection.includes(id) ? st.selection : [id];
             openMenuAt(e.currentTarget, itemMenu(target));
           }}
-        >
-          <Icon name="more" size={16} />
-        </button>
-      </div>
-      <div className="row-actions" onMouseDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
-        {item.status === "completed" ? (
-          <IconButton icon="open-file" label={t("Open")} size={16} onClick={() => actions.open(id)} />
-        ) : canPause(status) ? (
-          <IconButton icon="pause" label={t("Pause")} size={16} onClick={() => actions.pause([id])} />
-        ) : (
-          <IconButton icon="resume" label={t("Resume")} size={16} onClick={() => actions.resume([id])} />
-        )}
-        <IconButton icon="folder-open" label={showInFolderLabel()} size={16} onClick={() => actions.reveal(id)} />
-        <IconButton icon="link" label={t("Copy link")} size={16} onClick={() => void actions.copyLinks([id])} />
+        />
       </div>
     </div>
   );
