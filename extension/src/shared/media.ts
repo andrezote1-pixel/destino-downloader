@@ -78,11 +78,38 @@ export function totalSize(status: number, contentLength?: string, contentRange?:
 
 /** Quality hint from a URL (`1080p`, `720`, `4k`; any height written as `640p`, e.g. LinkedIn's `mp4-640p-30fp`). */
 export function qualityFromUrl(url: string): string | undefined {
+  const tagged = instagramTag(url);
+  if (tagged?.height) return `${tagged.height}p`;
   const s = decodeSafe(url);
   const p = /(?:^|[^0-9])(2160|1440|1080|720|540|480|360|240|144)p?(?:[^0-9]|$)/i.exec(s) ?? /(?:^|[^0-9a-z])([1-9][0-9]{2,3})p(?:[^0-9a-z]|$)/i.exec(s);
   if (p) return `${p[1]}p`;
   if (/(?:^|[^a-z])(4k|uhd)(?:[^a-z]|$)/i.test(s)) return '2160p';
   return undefined;
+}
+
+/**
+ * Instagram / Facebook CDN files carry their encoding in `efg` (base64 JSON): `vencode_tag` says
+ * the height (`…C3.720.dash_baseline_1_v1`, `…_1080p…`) or that the file is the audio track.
+ */
+export function instagramTag(url: string): { height?: number; audio?: boolean } | undefined {
+  let efg: string | null;
+  try {
+    efg = new URL(url).searchParams.get('efg');
+  } catch {
+    return undefined;
+  }
+  if (!efg) return undefined;
+  let text = '';
+  try {
+    const b64 = efg.replace(/-/g, '+').replace(/_/g, '/');
+    text = atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4));
+  } catch {
+    return undefined;
+  }
+  const tag = /"vencode_tag"\s*:\s*"([^"]+)"/.exec(text)?.[1] ?? text;
+  if (/audio/i.test(tag)) return { audio: true };
+  const m = /(?:^|[._-])(2160|1440|1080|720|640|540|480|360|240)(?:p)?(?=[._-]|$)/.exec(tag);
+  return m ? { height: Number(m[1]) } : {};
 }
 
 /**
@@ -483,5 +510,48 @@ export function variantLabel(m: MediaItem): string {
 
 /** How many rows the popup shows for a tab: the number on the toolbar icon. */
 export function streamRowCount(items: MediaItem[]): number {
-  return groupStreams(visibleMedia(items)).length;
+  return bestStreams(visibleMedia(items)).length;
+}
+
+/** Destino: a quantidade de opções que o popup mostra (as melhores; o resto não serve). */
+export const BEST_COUNT = 2;
+
+/** Só um áudio solto (a trilha de um vídeo DASH, por exemplo)? */
+function audioOnly(m: MediaItem): boolean {
+  return m.kind === 'audio' || /^audio\//i.test(m.mime ?? '') || !!instagramTag(m.url)?.audio;
+}
+
+/**
+ * Destino: as duas melhores opções da página — maior qualidade, depois maior arquivo. Áudios
+ * soltos só entram quando a página não tem vídeo nenhum.
+ */
+export function bestStreams(items: MediaItem[]): StreamFamily[] {
+  const groups = groupStreams(items);
+  const videos = groups.filter((g) => !audioOnly(g.primary));
+  const pool = videos.length ? videos : groups;
+  return pool.slice().sort((a, b) => rank(a.primary, b.primary)).slice(0, BEST_COUNT);
+}
+
+/** "4K", "Full HD 1080p", "HD 720p", "480p"… (vazio quando não se sabe). */
+export function qualityName(height: number): string {
+  if (height >= 2160) return '4K';
+  if (height >= 1440) return '2K 1440p';
+  if (height >= 1080) return 'Full HD 1080p';
+  if (height >= 720) return 'HD 720p';
+  return height > 0 ? `${height}p` : '';
+}
+
+/** O formato em letras grandes: MP4, WEBM, HLS, MP3… */
+export function formatName(m: MediaItem): string {
+  if (m.kind === 'hls') return 'HLS';
+  if (m.kind === 'dash') return 'DASH';
+  const sub = /\/([a-z0-9]+)/i.exec(m.mime ?? '')?.[1];
+  if (sub) return (sub === 'mpeg' ? 'MP3' : sub === 'quicktime' ? 'MOV' : sub).toUpperCase();
+  try {
+    const ext = /\.([a-z0-9]{2,4})$/i.exec(new URL(m.url).pathname)?.[1];
+    if (ext) return ext.toUpperCase();
+  } catch {
+    // sem extensão
+  }
+  return '';
 }

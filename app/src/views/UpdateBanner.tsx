@@ -1,16 +1,18 @@
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { create } from "zustand";
 import { Icon } from "../design/icons";
 import { api, inTauri, onAppEvent, type UpdateInfo } from "../lib/api";
 import { t } from "../lib/i18n";
 import { openUrl, REPO_URL } from "../lib/links";
-import { useApp } from "../lib/store";
+import { isActive, useApp } from "../lib/store";
 import { toast } from "../lib/ui";
 import { scheduleUpdateChecks, windowEnv } from "../lib/update-schedule";
 
-const SITE = "https://prismdl.site/#download";
 const RELEASES = `${REPO_URL}/releases`;
+const SITE = `${RELEASES}/latest`;
+/** Destino: segundos de aviso antes de atualizar sozinho (quando nada está baixando). */
+const AUTO_SECS = 20;
 
 interface UpdateState {
   info: UpdateInfo | null;
@@ -94,6 +96,27 @@ export function UpdateBanner() {
 
   const show = !!info && later !== info.version;
   const busy = phase !== "idle";
+  // Destino: atualização automática. Com nada baixando, instala sozinho depois de um aviso curto
+  // (dá para adiar no X); com downloads ativos, espera eles terminarem.
+  const downloading = useApp((s) => Object.values(s.items).some((i) => !i.trashed && isActive(s.progress[i.id]?.status ?? i.status)));
+  const auto = show && !!info?.canInstall && !busy && !downloading;
+  const [left, setLeft] = useState(AUTO_SECS);
+  useEffect(() => {
+    if (!auto) {
+      setLeft(AUTO_SECS);
+      return;
+    }
+    const started = Date.now();
+    const timer = window.setInterval(() => {
+      const rest = AUTO_SECS - Math.floor((Date.now() - started) / 1000);
+      setLeft(Math.max(0, rest));
+      if (rest <= 0) {
+        window.clearInterval(timer);
+        void install();
+      }
+    }, 500);
+    return () => window.clearInterval(timer);
+  }, [auto]);
   return (
     <div className="cbanner-slot">
       <AnimatePresence initial={false}>
@@ -118,7 +141,8 @@ export function UpdateBanner() {
                   </>
                 ) : (
                   <>
-                    <b>{t("Prism {version} is ready.", { version: info.version })}</b> {t("You have {version}.", { version: info.current })}{" "}
+                    <b>{t("Prism {version} is ready.", { version: info.version })}</b>{" "}
+                    {auto ? t("Updating by itself in {count} s — your downloads continue.", { count: left }) : downloading && info.canInstall ? t("It updates by itself when the downloads finish.") : t("You have {version}.", { version: info.current })}{" "}
                     <button type="button" className="link-btn" onClick={() => void openUrl(`${RELEASES}/tag/v${info.version}`)}>
                       {t("What’s new")}
                     </button>

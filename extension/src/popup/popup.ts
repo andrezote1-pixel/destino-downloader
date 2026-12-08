@@ -1,7 +1,7 @@
 import { setDocumentLanguage, t } from '../shared/i18n';
 import { api, sendInternal } from '../shared/api';
 import { icons, prismMark } from '../shared/icons';
-import { type MediaItem, type StreamFamily, groupStreams, humanSize, variantLabel } from '../shared/media';
+import { type MediaItem, type StreamFamily, bestStreams, formatName, humanSize, qualityName, streamHeight } from '../shared/media';
 import type { ActionResult, ConnectionInfo, PopupState } from '../shared/messages';
 import type { BatchKind } from '../shared/protocol';
 
@@ -62,39 +62,29 @@ function kindIcon(m: MediaItem): string {
   return icons.film(16);
 }
 
-function mediaMeta(m: MediaItem, picker = false): string {
-  const kind = m.kind === 'hls' ? 'HLS' : m.kind === 'dash' ? 'DASH' : m.mime || (m.kind === 'audio' ? t('audio') : t('video'));
-  // With a quality picker next to it, the picker says the quality and size.
-  return picker ? kind : [kind, m.quality, humanSize(m.size)].filter(Boolean).join(' · ');
+/** "4K · MP4 · 10,4 MB": qualidade, formato e tamanho (sem o código do arquivo). */
+function mediaTitle(m: MediaItem, index: number): string {
+  const quality = qualityName(streamHeight(m)) || (index === 0 ? t('bestQuality') : t('secondQuality'));
+  return [quality, formatName(m) || (m.kind === 'audio' ? t('audio') : t('videoWord')), humanSize(m.size).replace('.', ',')].filter(Boolean).join(' · ');
 }
 
-function chosenOf(g: StreamFamily): MediaItem {
-  return g.ordered.find((m) => m.key === chosen.get(g.key)) ?? g.primary;
-}
-
-/** One row per stream (#230); a stream seen in several qualities gets a picker. */
-function mediaRow(g: StreamFamily): string {
-  const m = chosenOf(g);
-  const picker =
-    g.ordered.length > 1
-      ? `<select class="variant" data-fam="${esc(g.key)}" aria-label="${esc(t('quality'))}" title="${esc(t('quality'))}">${g.ordered
-          .map((v) => `<option value="${esc(v.key)}"${v === m ? ' selected' : ''}>${esc([variantLabel(v), humanSize(v.size)].filter(Boolean).join(' · '))}</option>`)
-          .join('')}</select>`
-      : '';
+/** Destino: uma linha por opção, só as duas melhores. */
+function mediaRow(g: StreamFamily, index: number): string {
+  const m = g.primary;
   return `<div class="media" data-key="${esc(m.key)}">
     <span class="kind">${kindIcon(m)}</span>
-    <span class="tx"><span class="name" title="${esc(m.url)}">${esc(m.name)}</span><span class="meta${picker ? ' has-variant' : ''}"><span>${esc(mediaMeta(m, !!picker))}</span>${picker}</span></span>
+    <span class="tx"><span class="name" title="${esc(m.name)}">${esc(mediaTitle(m, index))}</span></span>
     <button class="btn" data-act="media" data-key="${esc(m.key)}">${icons.download(14)}${t('download')}</button>
   </div>`;
 }
 
 function mediaSection(media: MediaItem[]): string {
-  const groups = groupStreams(media);
+  const groups = bestStreams(media);
   return `<h2>${t('mediaOnPage')} <span class="count" id="media-count">${groups.length}</span>${
     groups.length ? `<span class="spacer"></span><button class="btn ghost small" data-act="clear" title="${esc(t('clearMediaHint'))}">${t('clearMedia')}</button>` : ''
   }</h2>
       <div class="list" id="media">${
-        groups.length ? groups.map(mediaRow).join('') : `<div class="empty"><b>${t('noMedia')}</b>${t('playMediaHint')}</div>`
+        groups.length ? groups.map((g, i) => mediaRow(g, i)).join('') : `<div class="empty"><b>${t('noMedia')}</b>${t('playMediaHint')}</div>`
       }</div>`;
 }
 

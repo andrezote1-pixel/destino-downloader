@@ -517,7 +517,6 @@
   "Use the trash": "Usar a lixeira",
   "Deleted downloads can be restored until you empty the trash": "Downloads excluídos podem ser restaurados até você esvaziar a lixeira",
   "Check for updates automatically": "Verificar atualizações automaticamente",
-  "Prism asks before installing; it restarts by itself and your downloads continue": "O Destino Downloader pergunta antes de instalar; ele reinicia sozinho e seus downloads continuam",
   "Clipboard": "Área de transferência",
   "Watch the clipboard for links": "Monitorar links na área de transferência",
   "Ask before adding copied links": "Perguntar antes de adicionar links copiados",
@@ -1411,5 +1410,8 @@
   "Browser": "Navegador",
   "Speed and schedule": "Velocidade e agenda",
   "The browser still has the extension from another version ({version}; the program is {appVersion})": "O navegador ainda está com a extensão de outra versão ({version}; o programa está na {appVersion})",
-  "Finished downloads": "Concluídos"
+  "Finished downloads": "Concluídos",
+  "Updating by itself in {count} s — your downloads continue.": "Atualizando sozinho em {count} s — seus downloads continuam.",
+  "It updates by itself when the downloads finish.": "Ele se atualiza sozinho quando os downloads terminarem.",
+  "Installs by itself when nothing is downloading; it restarts and your downloads continue": "Instala sozinho quando nada está baixando; reinicia e seus downloads continuam"
 }

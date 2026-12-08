@@ -9,6 +9,7 @@ import { t } from "../lib/i18n";
 import { useApp } from "../lib/store";
 import { attempt, toast, useUi } from "../lib/ui";
 import { DetailsDrawer } from "./DetailsDrawer";
+import { UpdateBanner } from "./UpdateBanner";
 import { useWhatsNew } from "./sheets/WhatsNewSheet";
 import { ConnectBanner } from "./BrowserConnect";
 import { Dialogs } from "./dialogs/Dialogs";
@@ -94,6 +95,7 @@ export function MainWindow() {
       <div className="dd-body">
         <main className="sheet">
           <div className="banner-stack">
+            <UpdateBanner />
             <ConnectBanner onOpen={() => useUi.getState().openSheet({ kind: "settings", section: "browser" })} />
           </div>
           <DownloadTable />

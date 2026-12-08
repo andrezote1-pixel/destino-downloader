@@ -371,5 +371,11 @@
   },
   "quality": {
     "message": "Qualidade"
+  },
+  "secondQuality": {
+    "message": "2ª opção"
+  },
+  "videoWord": {
+    "message": "Vídeo"
   }
 }

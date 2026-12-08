@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type MediaItem, addMedia, classifyMedia, elementMedia, elementSources, familyKeyOf, groupStreams, humanSize, isIgnoredMediaUrl, linkedinCommentaryPath, linkedinPostPath, mediaDetail, mediaKey, mediaLabel, postUrl, qualityFromUrl, streamHeight, streamRowCount, totalSize, variantLabel, visibleMedia } from '../src/shared/media';
+import { type MediaItem, addMedia, bestStreams, formatName, instagramTag, qualityName, classifyMedia, elementMedia, elementSources, familyKeyOf, groupStreams, humanSize, isIgnoredMediaUrl, linkedinCommentaryPath, linkedinPostPath, mediaDetail, mediaKey, mediaLabel, postUrl, qualityFromUrl, streamHeight, streamRowCount, totalSize, variantLabel, visibleMedia } from '../src/shared/media';
 
 const LI = 'https://dms.licdn.com/playlist/vid/v2/D5610AQFKo9M0zqY2_g';
 
@@ -286,5 +286,25 @@ describe('stream families (one row per stream, every address kept; Dragonchan12,
     expect(familyKeyOf(item({ url: 'blob:https://x.test/abc' }))).toBeUndefined();
     expect(groupStreams([item({ url: 'blob:https://x.test/abc', key: 'b1' }), item({ url: 'blob:https://x.test/def', key: 'b2' })]).length).toBe(2);
     expect(streamRowCount([master, r720, r1080, item({ url: 'https://cdn.x.test/hls/s1.ts', key: 's1', kind: 'segment' })])).toBe(1);
+  });
+});
+
+describe('Destino: as duas melhores opções', () => {
+  const efg = (tag: string) => btoa(JSON.stringify({ vencode_tag: tag })).replace(/=+$/, '');
+  it('lê a altura e o áudio do efg do Instagram', () => {
+    expect(qualityFromUrl(`https://scontent.cdninstagram.com/o1/v/t16/f2/m86/AQN.mp4?efg=${efg('xpv_progressive.INSTAGRAM.CLIPS.C3.720.dash_baseline_1_v1')}`)).toBe('720p');
+    expect(instagramTag(`https://scontent.cdninstagram.com/a.mp4?efg=${efg('dash_ln_heaac_vbr3_audio')}`)?.audio).toBe(true);
+  });
+  it('mostra só as duas melhores, sem os áudios soltos', () => {
+    const list = [
+      item({ url: 'https://cdn.x/a.mp4', key: 'a', size: 3_000_000 }),
+      item({ url: 'https://cdn.x/b.mp4', key: 'b', size: 10_000_000 }),
+      item({ url: 'https://cdn.x/c.mp4', key: 'c', size: 1_000_000 }),
+      item({ url: 'https://cdn.x/d-1080p.mp4', key: 'd', size: 2_000_000 }),
+      item({ url: 'https://cdn.x/e.m4a', key: 'e', size: 50_000_000, kind: 'audio', mime: 'audio/mp4' }),
+    ];
+    expect(bestStreams(list).map((g) => g.primary.key)).toEqual(['d', 'b']);
+    expect(qualityName(2160)).toBe('4K');
+    expect(formatName(list[0]!)).toBe('MP4');
   });
 });

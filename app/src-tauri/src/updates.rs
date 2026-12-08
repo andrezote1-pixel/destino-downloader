@@ -10,8 +10,8 @@ use tauri_plugin_updater::UpdaterExt;
 
 use crate::commands::CmdResult;
 
-/// Atualização automática desligada no Destino Downloader.
-const UPDATES_ENABLED: bool = false;
+/// Destino Downloader: atualiza pelo `latest.json` da última Release do GitHub (assinado).
+const UPDATES_ENABLED: bool = true;
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -48,8 +48,6 @@ fn can_self_update() -> bool {
 
 #[tauri::command]
 pub async fn check_update(app: AppHandle) -> CmdResult<Option<UpdateInfo>> {
-    // Destino Downloader: sem atualização automática (as versões do Prism não servem para ele).
-    // Uma versão nova é instalada por cima com o instalador gerado pelo projeto.
     if !UPDATES_ENABLED || crate::packaged::is_packaged() {
         return Ok(None);
     }
