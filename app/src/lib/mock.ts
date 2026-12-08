@@ -4,6 +4,7 @@
 import type { MediaFile, MediaJob, MediaRequest, MediaTarget, ShrinkPlan } from "./media";
 import type {
   BatchInfo,
+  PostAction,
   FoundFile,
   StartMode,
   Bootstrap,
@@ -101,13 +102,16 @@ const seeds: Seed[] = [
   ["podcast-episode-212.mp3", "https://media.example.fm/ep212.mp3", 86 * MB, "completed", 1, "music"],
   ["GIMP-3.2.0-setup.exe", "https://download.gimp.org/gimp/v3.2/windows/gimp-3.2.0-setup.exe", 356 * MB, "completed", 1, "programs"],
   ["Sintel (2010) 4K.mkv", "https://www.youtube.com/watch?v=eRsGyueVLvQ", 2.6 * GB, "paused", 0.52, "video", { kind: "video", media: { title: "Sintel", quality: "2160p · VP9", site: "youtube.com", duration: 888 } }],
-  ["fonts-collection.zip", "https://fonts.example.com/collection.zip", 64 * MB, "completed", 1, "compressed"],
+  ["fonts-collection.zip", "https://fonts.example.com/collection.zip", 64 * MB, "completed", 1, "compressed", { extra: { extract: { state: "done", progress: 1, files: 214, dir: "C:\\Users\\voce\\Downloads\\fonts-collection" } } }],
+  ["curso-fotografia.part1.rar", "https://files.example.com/curso.part1.rar", 1.9 * GB, "completed", 1, "compressed", { extra: { package: "curso-fotografia", extract: { state: "password", progress: 0, files: 0 } } }],
+  ["archlinux-2026.12.01-x86_64.iso", "magnet:?xt=urn:btih:arch…", 1.2 * GB, "completed", 1, "torrents", { kind: "torrent", extra: { seeding: { active: true, uploaded: 640 * MB, uploadSpeed: 820 * 1024, ratio: 0.52, peers: 7 } } }],
   ["kernel-6.18.tar.xz", "https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.18.tar.xz", 148 * MB, "completed", 1, "compressed"],
   ["presentation-keynote.pptx", "https://share.example.com/keynote.pptx", 42 * MB, "completed", 1, "documents"],
   ["mountain-timelapse-8k.mov", "https://videos.example.com/timelapse-8k.mov", 9.8 * GB, "downloading", 0.07, "video", { connections: 32 }],
 ];
 
 const items: Record<string, DownloadItem> = {};
+let demoPasswords: string[] = ["www.site-exemplo.com"];
 seeds.forEach(([fileName, url, size, status, frac, category, extra], idx) => {
   const id = `demo${idx}`;
   items[id] = {
@@ -116,7 +120,7 @@ seeds.forEach(([fileName, url, size, status, frac, category, extra], idx) => {
     url,
     finalUrl: null,
     fileName,
-    saveDir: `C:\\Users\\you\\Downloads\\${categories.find((c) => c.id === category)?.name ?? ""}`,
+    saveDir: `C:\\Users\\voce\\Downloads\\${fileName.replace(/\.[^.]+$/, "")}`,
     size,
     downloaded: Math.round((size ?? 0) * frac),
     status,
@@ -182,6 +186,8 @@ const settings: Settings = {
   huggingFace: { endpoint: "", token: "", folder: "" },
   shortcuts: {},
   // The demo bootstrap version: "What's new" opens with ?sheet=whatsnew, or by itself with ?lastseen=1.0.9 (an update).
+  torrent: { uploadLimit: 0, seed: true, seedRatio: 1, seedMinutes: 0, sequential: false },
+  extract: { auto: true, deleteArchives: false, passwordsBlob: "" },
   lastSeenVersion: (typeof location === "undefined" ? null : new URLSearchParams(location.search).get("lastseen")) ?? "1.2.11",
   onboardingDone: typeof location === "undefined" || !new URLSearchParams(location.search).has("onboarding"),
 };
@@ -450,14 +456,14 @@ const demoBatch: BatchInfo = {
   title: "Links from releases.example.org",
   pageUrl: "https://releases.example.org/",
   entries: [
+    ["curso-fotografia.part1.rar", 1024, "compressed"],
+    ["curso-fotografia.part2.rar", 1024, "compressed"],
+    ["curso-fotografia.part3.rar", 412, "compressed"],
     ["app-2.4.0-win-x64.zip", 84, "compressed"],
-    ["app-2.4.0-linux-x64.tar.gz", 79, "compressed"],
-    ["app-2.4.0-macos-arm64.dmg", 92, "programs"],
     ["app-2.4.0-checksums.txt", 0.01, "documents"],
     ["release-notes-2.4.pdf", 1.2, "documents"],
-    ["screenshot-dark.png", 2.4, "images"],
-    ["screenshot-light.png", 2.3, "images"],
-    ["demo-walkthrough.mp4", 148, "video"],
+    ["filme-ferias.7z.001", 700, "compressed"],
+    ["filme-ferias.7z.002", 380, "compressed"],
   ].map(([n, s, c]) => ({ url: `https://releases.example.org/2.4.0/${n}`, fileName: n as string, size: (s as number) * MB, category: c as string, mime: null, referer: null, text: null })),
 };
 
@@ -1045,6 +1051,38 @@ const commands: Record<string, (args: Record<string, unknown>) => unknown> = {
     if (!mockExtSeen) setTimeout(() => (mockExtSeen = Date.now()), 4000);
   },
   cancel_post_action: () => undefined,
+  set_finish_action: ({ ids, action }) => {
+    for (const id of ids as string[]) if (items[id]) items[id] = { ...items[id], extra: { ...items[id].extra, onComplete: (action as PostAction | null) ?? null } };
+    for (const id of ids as string[]) if (items[id]) emit({ type: "itemUpdated", payload: items[id] });
+  },
+  set_sequential: ({ ids, on }) => {
+    for (const id of ids as string[]) if (items[id]) {
+      items[id] = { ...items[id], extra: { ...items[id].extra, sequential: Boolean(on) } };
+      emit({ type: "itemUpdated", payload: items[id] });
+    }
+  },
+  unpack_item: ({ id }) => {
+    const it = items[String(id)];
+    if (it) {
+      items[it.id] = { ...it, extra: { ...it.extra, extract: { state: "done", progress: 1, files: 12 } } };
+      emit({ type: "itemUpdated", payload: items[it.id] });
+    }
+  },
+  archive_passwords: () => demoPasswords,
+  set_archive_passwords: ({ passwords }) => {
+    demoPasswords = [...(passwords as string[])];
+  },
+  stop_seeding: ({ id }) => {
+    const it = items[String(id)];
+    const s = it?.extra?.seeding;
+    if (it && s) {
+      items[it.id] = { ...it, extra: { ...it.extra, seeding: { ...s, active: false, uploadSpeed: 0, peers: 0, stopped: "user" } } };
+      emit({ type: "itemUpdated", payload: items[it.id] });
+    }
+  },
+  check_links: ({ urls }) =>
+    (urls as string[]).map((url, i) => ({ url, online: i % 7 !== 3, size: i % 7 === 3 ? null : (40 + i * 13) * MB, error: i % 7 === 3 ? "O servidor respondeu 404: o arquivo não existe" : null })),
+  watch_item: () => "MPC-HC",
   item_details: ({ id }) => details(id as string),
   grabber_projects: () => grabberProjects,
   next_schedule_runs: () => [["night", "2026-10-15 02:00"]],

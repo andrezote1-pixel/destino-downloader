@@ -7,7 +7,7 @@ import { Icon } from "../design/icons";
 import { actions } from "../lib/actions";
 import { formatSpeed } from "../lib/format";
 import { t } from "../lib/i18n";
-import { canPause, formatPct, isExpired, phraseOf, progressOf, statusView, torrentHealth } from "../lib/present";
+import { canPause, canWatch, formatPct, isExpired, phraseOf, progressOf, statusView, torrentHealth } from "../lib/present";
 import { shortcutKey } from "../lib/platform";
 import { clickSelect, dragSelect, type MoveKey, moveSelect } from "../lib/selection";
 import { api } from "../lib/api";
@@ -288,7 +288,11 @@ const Row = memo(function Row({ id, index, top, selected, fresh, compact, onMous
         ) : null}
       </div>
       <div className="dd-row__cta" onMouseDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
-        {done && !gone ? (
+        {done && !gone && item.extra?.extract?.state === "password" ? (
+          <button type="button" className="dd-link" onClick={() => actions.unpack(id)}>
+            {t("Enter password")}
+          </button>
+        ) : done && !gone ? (
           <button type="button" className="dd-link" onClick={() => actions.open(id)}>
             {t("Open")}
           </button>
@@ -305,6 +309,9 @@ const Row = memo(function Row({ id, index, top, selected, fresh, compact, onMous
         ) : null}
       </div>
       <div className="dd-row__acts" onMouseDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+        {!done && !failed && canWatch(item) && p.done > 0 && (
+          <IconButton icon="play" label={t("Watch now")} size={17} onClick={() => void actions.watch(id)} />
+        )}
         {!done && !failed && (canPause(status) ? (
           <IconButton icon="pause" label={t("Pause")} size={17} onClick={() => actions.pause([id])} />
         ) : (

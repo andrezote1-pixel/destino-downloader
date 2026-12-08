@@ -51,6 +51,8 @@ pub struct NewItem {
     pub grabber_project: Option<String>,
     /// The HLS/DASH quality picked from the page menu's list (`None`: the best one).
     pub variant: Option<prism_engine::VariantSelection>,
+    /// Destino: the package (links added together) it belongs to.
+    pub package: Option<String>,
 }
 
 pub(crate) struct PendingCapture {
@@ -97,6 +99,10 @@ pub struct BatchDecision {
     pub mode: StartMode,
     /// Names typed in the window, by link address (#144).
     pub names: std::collections::HashMap<String, String>,
+    /// Destino: the package of each link (by address). Each package gets its own folder.
+    pub packages: std::collections::HashMap<String, String>,
+    /// Destino: packages sent to a queue (package → queue id) instead of `mode`.
+    pub package_queues: std::collections::HashMap<String, String>,
 }
 
 #[derive(Debug, Clone, Deserialize, Default)]
@@ -406,6 +412,12 @@ impl Core {
             resume: None,
             media: n.media.clone(),
             pinned: false,
+            extra: crate::model::ItemExtra {
+                package: n.package.clone(),
+                // Settings › Downloads › Torrent: new torrents in order (to watch them early).
+                sequential: kind == ItemKind::Torrent && settings.torrent.sequential,
+                ..Default::default()
+            },
         }
     }
 
@@ -841,6 +853,7 @@ impl Core {
             .ok_or_else(|| anyhow!("batch expired"))?;
         let wanted: std::collections::HashSet<&String> = d.urls.iter().collect();
         let categories = self.0.state.lock().categories.clone();
+        let settings = self.settings();
         let entries: Vec<NewItem> = batch
             .entries
             .iter()
@@ -865,18 +878,54 @@ impl Core {
                 };
                 (e, file_name, category)
             })
-            .map(|(e, file_name, category)| NewItem {
-                url: e.url.clone(),
-                file_name,
-                save_dir: d.save_dir.clone(),
-                category: Some(category),
-                referer: e.referer.clone().or(batch.page_url.clone()),
-                size: e.size,
-                conflict: Some(ConflictAction::Rename),
-                ..Default::default()
+            .map(|(e, file_name, category)| {
+                let package = d
+                    .packages
+                    .get(&e.url)
+                    .map(|p| super::sanitize_name(p.trim()))
+                    .filter(|p| !p.is_empty());
+                // Destino: a package downloads into its own folder.
+                let save_dir = match &package {
+                    Some(p) => Some(
+                        d.save_dir
+                            .clone()
+                            .unwrap_or_else(|| self.resolve_save_dir(&settings, &category))
+                            .join(p.trim_end_matches(['.', ' '])),
+                    ),
+                    None => d.save_dir.clone(),
+                };
+                NewItem {
+                    url: e.url.clone(),
+                    file_name,
+                    save_dir,
+                    category: Some(category),
+                    referer: e.referer.clone().or(batch.page_url.clone()),
+                    size: e.size,
+                    conflict: Some(ConflictAction::Rename),
+                    package,
+                    ..Default::default()
+                }
             })
             .collect();
-        self.add_items(entries, d.mode)
+        // Packages sent to a queue go there; the rest follow the window's choice.
+        let mut groups: Vec<(StartMode, Vec<NewItem>)> = Vec::new();
+        for n in entries {
+            let mode = n
+                .package
+                .as_ref()
+                .and_then(|p| d.package_queues.get(p))
+                .map(|q| StartMode::Queue(q.clone()))
+                .unwrap_or_else(|| d.mode.clone());
+            match groups.iter_mut().find(|(m, _)| *m == mode) {
+                Some((_, list)) => list.push(n),
+                None => groups.push((mode, vec![n])),
+            }
+        }
+        let mut added = Vec::new();
+        for (mode, list) in groups {
+            added.extend(self.add_items(list, mode)?);
+        }
+        Ok(added)
     }
 
     pub fn cancel_batch(&self, id: &str) {
@@ -2809,6 +2858,7 @@ mod file_name_tests {
                 save_dir: Some(dl.clone()),
                 mode: StartMode::Now,
                 names: [(typed.to_string(), "Mine.mkv".to_string())].into(),
+                ..Default::default()
             })
             .unwrap();
         let ids: Vec<String> = items.iter().map(|i| i.id.clone()).collect();

@@ -8,12 +8,15 @@ import { useItemDetails } from "../components/useItemDetails";
 import { FileTile, FileMap, PieceMap, SegmentBlocks } from "../components/Visuals";
 import { Icon } from "../design/icons";
 import { actions } from "../lib/actions";
+import { api } from "../lib/api";
+import { Checkbox } from "../components/Controls";
 import { useActivity } from "../lib/activity";
-import { formatBytes, formatDate, formatDuration, formatSpeed } from "../lib/format";
+import { decimal, formatBytes, formatDate, formatDuration, formatSpeed } from "../lib/format";
 import { getLocale, t, tk } from "../lib/i18n";
 import { openUrl } from "../lib/links";
 import { fullPath } from "../lib/paths";
-import { canPause, formatPct, phraseOf, progressOf, torrentHealth } from "../lib/present";
+import { afterPhrase, canPause, canWatch, formatPct, phraseOf, progressOf, torrentHealth } from "../lib/present";
+import type { PostAction } from "../lib/types";
 import { useApp } from "../lib/store";
 import { attempt, toast, useUi } from "../lib/ui";
 import { copyText } from "../lib/win";
@@ -132,6 +135,7 @@ function Summary({ id }: { id: string }) {
           )}
         </div>
       )}
+      <ExtraPanel id={id} />
       <dl className="dd-kv">
         {rows.map(([k, v, copy, page]) => (
           <div key={k}>
@@ -153,6 +157,99 @@ function Summary({ id }: { id: string }) {
         ))}
       </dl>
     </>
+  );
+}
+
+/** Destino: watch, download in order, finish action, unpacking and sharing. */
+function ExtraPanel({ id }: { id: string }) {
+  const item = useApp((s) => s.items[id]);
+  if (!item) return null;
+  const done = item.status === "completed";
+  const x = item.extra ?? {};
+  const action = x.onComplete?.type ?? "none";
+  const archive = /\.(zip|7z|rar|001)$/i.test(item.fileName);
+  const seed = x.seeding;
+  const finishOptions: [string, string][] = [
+    ["none", t("Nothing")],
+    ["shutdown", t("Shut down the computer")],
+    ["sleep", t("Sleep")],
+    ["hibernate", t("Hibernate")],
+    ["lock", t("Lock the computer")],
+    ["exit", t("Close Destino")],
+    ["sound", t("Play a sound")],
+  ];
+  const setAction = (v: string) =>
+    void attempt(api.setFinishAction([id], v === "none" ? null : ({ type: v } as PostAction)), t("Could not change the download"));
+  const watch = canWatch(item);
+  if (done && !archive && !seed && !watch) return null;
+  return (
+    <div className="dd-extra">
+      {watch && (
+        <div className="dd-extra__row">
+          <button type="button" className="btn btn--sm btn--primary" onClick={() => void actions.watch(id)}>
+            <Icon name="play" size={14} /> {t("Watch now")}
+          </button>
+          {!done && (
+            <Checkbox checked={!!x.sequential} onChange={(on) => void attempt(api.setSequential([id], on), t("Could not change the download"))} label={t("Download in order")}>
+              {t("Download in order")}
+            </Checkbox>
+          )}
+        </div>
+      )}
+      {!done && (
+        <label className="dd-extra__row">
+          <span className="dd-drawer__label">{t("When this download finishes")}</span>
+          <select className="dd-extra__select" value={action} onChange={(e) => setAction(e.target.value)}>
+            {finishOptions.map(([v, l]) => (
+              <option key={v} value={v}>
+                {l}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {done && archive && (
+        <div className="dd-extra__row">
+          <span className="dd-drawer__label">{t("Unpacking")}</span>
+          <span className="ellipsis">{afterPhrase({ ...item, extra: { extract: x.extract } }) ?? t("not unpacked")}</span>
+          {x.extract?.dir && x.extract.state === "done" ? (
+            <button type="button" className="dd-link" onClick={() => void attempt(api.revealPath(x.extract!.dir!))}>
+              {t("Open folder")}
+            </button>
+          ) : (
+            x.extract?.state !== "running" && (
+              <button type="button" className="dd-link" onClick={() => actions.unpack(id)}>
+                {x.extract?.state === "password" ? t("Enter password") : t("Unpack now")}
+              </button>
+            )
+          )}
+        </div>
+      )}
+      {seed && (
+        <div className="dd-extra__row">
+          <span className="dd-drawer__label">{t("Sharing")}</span>
+          <span className="ellipsis">
+            {seed.active
+              ? t("↑ {speed} · {sent} sent · ratio {ratio} · {count} peers", {
+                  speed: formatSpeed(seed.uploadSpeed),
+                  sent: formatBytes(seed.uploaded),
+                  ratio: decimal(seed.ratio.toFixed(2)),
+                  count: seed.peers,
+                })
+              : seed.stopped === "ratio"
+                ? t("Stopped at the ratio set in Settings ({sent} sent)", { sent: formatBytes(seed.uploaded) })
+                : seed.stopped === "time"
+                  ? t("Stopped after the time set in Settings ({sent} sent)", { sent: formatBytes(seed.uploaded) })
+                  : t("Stopped ({sent} sent)", { sent: formatBytes(seed.uploaded) })}
+          </span>
+          {seed.active && (
+            <button type="button" className="dd-link" onClick={() => void attempt(api.stopSeeding(id), t("Could not change the download"))}>
+              {t("Stop sharing")}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 

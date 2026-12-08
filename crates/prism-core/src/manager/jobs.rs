@@ -89,6 +89,24 @@ pub(crate) enum Job {
     Torrent(Arc<TorrentJob>),
 }
 
+impl Job {
+    /// Destino: the engine handle of an HTTP/FTP download (to read it while it downloads).
+    pub(crate) fn engine_handle(&self) -> Option<DownloadHandle> {
+        match self {
+            Job::Engine(j) => Some(j.handle.clone()),
+            _ => None,
+        }
+    }
+
+    /// Destino: a running torrent's info hash.
+    pub(crate) fn torrent_hash(&self) -> Option<String> {
+        match self {
+            Job::Torrent(t) => t.hash(),
+            _ => None,
+        }
+    }
+}
+
 pub(crate) struct EngineJob {
     handle: DownloadHandle,
     /// Status detail shown in the list ("Retrying in 4 s", "Server allows 4 connections").
@@ -99,6 +117,8 @@ impl Job {
     pub fn progress(&self, item: &DownloadItem) -> Progress {
         match self {
             Job::Engine(j) => {
+                // Destino: "download in order" follows the item (cheap when unchanged).
+                j.handle.set_sequential(item.extra.sequential);
                 let s = j.handle.snapshot();
                 let status = match s.state {
                     DownloadState::Probing => Status::Connecting,
@@ -1566,6 +1586,9 @@ pub(crate) struct TorrentJob {
     stop: CancellationToken,
     last: Mutex<Option<prism_torrent::TorrentProgress>>,
     rates: Mutex<PeerRates>,
+    /// Destino: reads the biggest file from the start while "download in order" is on, which
+    /// makes the session fetch its pieces in order.
+    reader: Mutex<Option<CancellationToken>>,
 }
 
 /// Bytes each peer had sent at the last measurement, and the speeds it gave.
@@ -1612,6 +1635,7 @@ impl TorrentJob {
             stop: CancellationToken::new(),
             last: Mutex::new(None),
             rates: Mutex::new(PeerRates::default()),
+            reader: Mutex::new(None),
         });
         let j = job.clone();
         let core = core.clone();
@@ -1749,10 +1773,17 @@ impl TorrentJob {
                             p.name.as_deref().unwrap_or(&item.file_name),
                         )),
                     };
-                    // Personal use: stop seeding once complete. The torrent leaves the session
-                    // (its files stay): only pausing it kept the files open, and the session
-                    // loaded it again at the next start and brought deleted files back (#82).
-                    if engine.remove(&hash, false).await.is_err() {
+                    if let Some(r) = self.reader.lock().take() {
+                        r.cancel();
+                    }
+                    if core.settings().torrent.seed {
+                        // Destino: keeps sharing while the program is open, until the ratio or
+                        // the time set in Settings (see `Core::start_seeding`).
+                        core.start_seeding(&item.id, &hash);
+                    } else if engine.remove(&hash, false).await.is_err() {
+                        // The torrent leaves the session (its files stay): only pausing it kept
+                        // the files open, and the session loaded it again at the next start and
+                        // brought deleted files back (#82).
                         let _ = engine.pause(&hash).await;
                     }
                     *self.hash.lock() = None;
@@ -1761,6 +1792,8 @@ impl TorrentJob {
                 if p.state == prism_torrent::TorrentState::Error {
                     return Err(anyhow!(p.error.unwrap_or_else(|| "torrent error".into())));
                 }
+                let in_order = core.item(&item.id).is_some_and(|i| i.extra.sequential);
+                self.follow_order(core, engine, &hash, in_order);
                 *self.last.lock() = Some(p);
             } else if started.elapsed() > Duration::from_secs(5) && !engine.is_managed(&hash) {
                 return Err(anyhow!("the torrent was removed"));
@@ -1768,11 +1801,60 @@ impl TorrentJob {
             tokio::select! {
                 _ = tokio::time::sleep(Duration::from_millis(500)) => {}
                 _ = self.stop.cancelled() => {
+                    if let Some(r) = self.reader.lock().take() {
+                        r.cancel();
+                    }
                     let _ = engine.pause(&hash).await;
                     return Ok(None);
                 }
             }
         }
+    }
+
+    /// Destino: starts or stops reading the biggest file in order ("download in order").
+    fn follow_order(&self, core: &Core, engine: &prism_torrent::TorrentEngine, hash: &str, on: bool) {
+        let mut reader = self.reader.lock();
+        match (on, reader.is_some()) {
+            (true, false) => {
+                let Some(file) = engine.largest_file(hash) else {
+                    return;
+                };
+                let token = self.stop.child_token();
+                *reader = Some(token.clone());
+                let core = core.clone();
+                let hash = hash.to_string();
+                tokio::spawn(async move {
+                    use tokio::io::AsyncReadExt;
+                    let Some(engine) = core.0.torrent.get() else {
+                        return;
+                    };
+                    let Ok(mut s) = engine.stream(&hash, file.index).await else {
+                        return;
+                    };
+                    let mut buf = vec![0u8; 1 << 20];
+                    loop {
+                        tokio::select! {
+                            r = s.read(&mut buf) => match r {
+                                Ok(0) | Err(_) => break,
+                                Ok(_) => {}
+                            },
+                            _ = token.cancelled() => break,
+                        }
+                    }
+                });
+            }
+            (false, true) => {
+                if let Some(t) = reader.take() {
+                    t.cancel();
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// The torrent's info hash while it runs.
+    pub(crate) fn hash(&self) -> Option<String> {
+        self.hash.lock().clone()
     }
 }
 

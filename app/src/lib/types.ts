@@ -61,6 +61,46 @@ export interface DownloadItem {
   mirrors: string[];
   grabberProject?: string | null;
   media?: MediaInfo | null;
+  /** Destino: per-download options and states. */
+  extra?: ItemExtra;
+}
+
+/** Destino: what Prism's items didn't have. */
+export interface ItemExtra {
+  /** Run once this download finishes, then forgotten. */
+  onComplete?: PostAction | null;
+  /** Download in order (to watch while downloading). */
+  sequential?: boolean;
+  /** The package it was added in (several links together). */
+  package?: string | null;
+  extract?: ExtractState | null;
+  seeding?: SeedState | null;
+}
+
+export interface ExtractState {
+  state: "waiting" | "running" | "done" | "password" | "failed";
+  progress: number;
+  dir?: string | null;
+  files: number;
+  error?: string | null;
+}
+
+export interface SeedState {
+  active: boolean;
+  uploaded: number;
+  uploadSpeed: number;
+  ratio: number;
+  peers: number;
+  stopped?: "ratio" | "time" | "user" | null;
+}
+
+/** Whether a link answers (the batch window's check). */
+export interface LinkCheck {
+  url: string;
+  online: boolean;
+  fileName?: string | null;
+  size?: number | null;
+  error?: string | null;
 }
 
 export interface Progress {
@@ -372,6 +412,26 @@ export interface Settings {
   onboardingDone: boolean;
   /** The app version whose "What's new" was shown ("" before 1.1.0). */
   lastSeenVersion: string;
+  /** Destino: torrent sharing. */
+  torrent: {
+    /** Bytes/s, 0 = none (the global limit still applies). */
+    uploadLimit: number;
+    /** Keep sharing a finished torrent while Destino is open. */
+    seed: boolean;
+    /** Stop at this ratio (0 = no ratio limit). */
+    seedRatio: number;
+    /** Stop after this many minutes (0 = no time limit). */
+    seedMinutes: number;
+    /** New torrents download in order. */
+    sequential: boolean;
+  };
+  /** Destino: unpacking finished archives. */
+  extract: {
+    auto: boolean;
+    deleteArchives: boolean;
+    /** The saved passwords, protected for this Windows user (not readable here). */
+    passwordsBlob: string;
+  };
 }
 
 export type CaptureSource = "manual" | "browser" | "clipboard" | "batch" | "grabber";

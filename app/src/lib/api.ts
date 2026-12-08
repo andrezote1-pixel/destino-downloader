@@ -13,6 +13,8 @@ import type {
   GrabberConfig,
   GrabberProject,
   ItemDetails,
+  LinkCheck,
+  PostAction,
   Queue,
   Settings,
   Statistics,
@@ -198,8 +200,28 @@ export const api = {
   batchFromPattern: (pattern: string) => invoke<BatchInfo>("batch_from_pattern", { pattern }),
   batchFromText: (text: string) => invoke<BatchInfo>("batch_from_text", { text }),
   getBatch: (id: string) => invoke<BatchInfo | null>("get_batch", { id }),
-  confirmBatch: (decision: { id: string; urls: string[]; saveDir?: string; mode: StartMode; names?: Record<string, string> }) =>
-    invoke<number>("confirm_batch", { decision }),
+  confirmBatch: (decision: {
+    id: string;
+    urls: string[];
+    saveDir?: string;
+    mode: StartMode;
+    names?: Record<string, string>;
+    /** Destino: package of each link (by address); each package gets its own folder. */
+    packages?: Record<string, string>;
+    /** Destino: packages sent to a queue (package → queue id). */
+    packageQueues?: Record<string, string>;
+  }) => invoke<number>("confirm_batch", { decision }),
+  checkLinks: (batchId: string, urls: string[]) => invoke<LinkCheck[]>("check_links", { batchId, urls }),
+  setFinishAction: (ids: string[], action: PostAction | null) => invoke<void>("set_finish_action", { ids, action }),
+  setSequential: (ids: string[], on: boolean) => invoke<void>("set_sequential", { ids, on }),
+  /** Destino: unpacks a finished .zip/.7z/.rar (volumes too), trying the saved passwords. */
+  unpackItem: (id: string, password: string | null, remember: boolean) =>
+    invoke<void>("unpack_item", { id, password, remember }),
+  archivePasswords: () => invoke<string[]>("archive_passwords"),
+  setArchivePasswords: (passwords: string[]) => invoke<void>("set_archive_passwords", { passwords }),
+  stopSeeding: (id: string) => invoke<void>("stop_seeding", { id }),
+  /** Opens the download in a video player; returns the player's name or "browser". */
+  watchItem: (id: string) => invoke<string>("watch_item", { id }),
   cancelBatch: (id: string) => invoke<void>("cancel_batch", { id }),
 
   getVideo: (id: string) => invoke<VideoCapture | null>("get_video", { id }),

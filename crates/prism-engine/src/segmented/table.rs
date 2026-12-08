@@ -120,7 +120,17 @@ struct Inner {
     total: Option<u64>,
     min_split: u64,
     splittable: bool,
+    /// Destino: download roughly in order (to watch while downloading). New work is cut right
+    /// after the current tail's chunk instead of at its midpoint.
+    sequential: bool,
+    /// Destino: an offset a player is waiting for; the next idle worker starts there.
+    focus: Option<u64>,
+    /// Destino: the focus a worker was already cut short for (one cut per jump).
+    focus_cut: Option<u64>,
 }
+
+/// Size of the chunk each connection keeps in sequential mode, in units of `min_split`.
+const SEQ_CHUNK_SPLITS: u64 = 4;
 
 /// Thread-safe segment table of one download.
 pub(crate) struct SegmentTable {
@@ -158,6 +168,9 @@ impl SegmentTable {
                 total,
                 min_split: min_split.max(SPLIT_ALIGN),
                 splittable: splittable && total.is_some(),
+                sequential: false,
+                focus: None,
+                focus_cut: None,
             }),
             downloaded: AtomicU64::new(0),
         }
@@ -178,6 +191,9 @@ impl SegmentTable {
                 total: Some(total),
                 min_split: min_split.max(SPLIT_ALIGN),
                 splittable: true,
+                sequential: false,
+                focus: None,
+                focus_cut: None,
             }),
             downloaded: AtomicU64::new(downloaded),
         }
@@ -269,6 +285,11 @@ impl SegmentTable {
         allow_race: bool,
     ) -> Option<(Assignment, AcquireKind)> {
         let mut g = self.lock();
+        if g.sequential
+            && let Some(found) = Self::acquire_in_order(&mut g, worker)
+        {
+            return Some(found);
+        }
         // 1. Unowned unfinished segment with the largest remainder.
         if let Some((i, _)) = g
             .segs
@@ -347,6 +368,183 @@ impl SegmentTable {
             ));
         }
         None
+    }
+
+    /// Destino: turns sequential download on or off (takes effect at the next split).
+    pub(crate) fn set_sequential(&self, on: bool) {
+        let mut g = self.lock();
+        g.sequential = on;
+        if !on {
+            g.focus = None;
+        }
+    }
+
+    pub(crate) fn sequential(&self) -> bool {
+        self.lock().sequential
+    }
+
+    /// Destino: a player waits for `offset`; the next idle worker goes there (sequential mode).
+    ///
+    /// A player that jumps can't wait for a busy connection to finish its chunk: the segment
+    /// under the offset is cut there (so the jump is free work), and the connection furthest
+    /// ahead is cut short, so it finishes in a moment and takes the jump.
+    pub(crate) fn set_focus(&self, offset: u64) {
+        let mut g = self.lock();
+        if !g.sequential || !g.total.is_some_and(|t| offset < t) {
+            return;
+        }
+        let target = align_down(offset);
+        let chunk = g.min_split * SEQ_CHUNK_SPLITS;
+        let Some(i) = g.segs.iter().position(|s| s.start <= offset && offset < s.end && !s.done()) else {
+            return; // already on disk
+        };
+        let (pos, end, owned, rate) = {
+            let s = &g.segs[i];
+            (s.pos, s.end, s.owner.is_some(), s.meter.rate())
+        };
+        // Its connection gets there in a couple of seconds anyway (by its speed, not by bytes:
+        // a slow server takes half a minute to cross a few megabytes).
+        if owned && pos <= offset && offset - pos <= (rate * 2).clamp(64 * 1024, chunk) {
+            return;
+        }
+        g.focus = Some(target);
+        if !g.splittable {
+            return;
+        }
+        // The jump becomes a piece of its own, free for the next idle worker.
+        if target >= pos + SPLIT_ALIGN && end > target {
+            g.segs[i].end = target;
+            g.segs.push(Seg::new(target, target, end));
+        } else if owned {
+            return;
+        }
+        if g.focus_cut == Some(target) {
+            return;
+        }
+        // The connection furthest ahead (but not at the jump) stops after a little more.
+        let near = SPLIT_ALIGN * 16;
+        let victim = g
+            .segs
+            .iter()
+            .enumerate()
+            .filter(|(_, s)| s.owner.is_some() && s.racer.is_none() && !s.done() && s.end.saturating_sub(s.pos) > 2 * near)
+            .filter(|(_, s)| !(s.start <= target && target < s.end))
+            .max_by_key(|(_, s)| s.pos)
+            .map(|(k, _)| k);
+        if let Some(k) = victim {
+            let (vpos, vend) = (g.segs[k].pos, g.segs[k].end);
+            let cut = align_up(vpos + near);
+            if cut > vpos && cut < vend {
+                g.segs[k].end = cut;
+                g.segs.push(Seg::new(cut, cut, vend));
+                g.focus_cut = Some(target);
+            }
+        }
+    }
+
+    /// Destino: bytes on disk from `offset` on, contiguous (written to the OS by the writer).
+    pub(crate) fn available_from(&self, offset: u64) -> u64 {
+        let g = self.lock();
+        let mut segs: Vec<(u64, u64, u64)> = g.segs.iter().map(|s| (s.start, s.written.min(s.end), s.end)).collect();
+        segs.sort_by_key(|s| s.0);
+        let mut at = offset;
+        for (start, written, end) in segs {
+            if end <= at {
+                continue;
+            }
+            if start > at {
+                break;
+            }
+            // `at` is inside this segment.
+            if written <= at {
+                break;
+            }
+            at = written;
+            if written < end {
+                break;
+            }
+        }
+        at - offset
+    }
+
+    /// Sequential mode: work for an idle worker that keeps the download moving forward in
+    /// order (or jumps to the offset a player is waiting for).
+    fn acquire_in_order(g: &mut Inner, worker: WorkerId) -> Option<(Assignment, AcquireKind)> {
+        let chunk = g.min_split * SEQ_CHUNK_SPLITS;
+        // The offset a player waits for: start a connection there unless it's already coming.
+        if let Some(target) = g.focus.take() {
+            let hit = g.segs.iter().position(|s| s.start <= target && target < s.end && !s.done());
+            if let Some(i) = hit {
+                let (pos, end, owned) = {
+                    let s = &g.segs[i];
+                    (s.pos, s.end, s.owner.is_some())
+                };
+                if target >= pos && target - pos > chunk && end - target >= g.min_split {
+                    let at = align_down(target).max(pos + SPLIT_ALIGN);
+                    if at > pos && at < end {
+                        g.segs[i].end = at;
+                        let mut piece = Seg::new(at, at, end);
+                        piece.owner = Some(worker);
+                        g.segs.push(piece);
+                        let idx = g.segs.len() - 1;
+                        return Some((
+                            Assignment { seg: idx, cursor: at, race: false },
+                            AcquireKind::Split { at, end },
+                        ));
+                    }
+                } else if !owned {
+                    let s = &mut g.segs[i];
+                    s.owner = Some(worker);
+                    s.failed = false;
+                    s.req_end = 0;
+                    return Some((Assignment { seg: i, cursor: s.pos, race: false }, AcquireKind::Unowned));
+                }
+            }
+        }
+        // Unowned work: the earliest first.
+        if let Some((i, _)) = g
+            .segs
+            .iter()
+            .enumerate()
+            .filter(|(_, s)| s.owner.is_none() && !s.done())
+            .min_by_key(|(_, s)| s.start)
+        {
+            let s = &mut g.segs[i];
+            s.owner = Some(worker);
+            s.failed = false;
+            s.req_end = 0;
+            return Some((Assignment { seg: i, cursor: s.pos, race: false }, AcquireKind::Unowned));
+        }
+        if !g.splittable {
+            return None;
+        }
+        // Cut the biggest remainder right after its owner's next chunk: the connections form a
+        // train from the start of the file forward.
+        let min_split = g.min_split;
+        let (i, _) = g
+            .segs
+            .iter()
+            .enumerate()
+            .filter(|(_, s)| s.owner.is_some() && s.racer.is_none() && s.remaining() >= chunk + min_split)
+            .max_by_key(|(_, s)| s.remaining())?;
+        let (pos, end, req_end) = {
+            let s = &g.segs[i];
+            (s.pos, s.end, s.req_end)
+        };
+        let mut at = align_up(pos + chunk);
+        let hint = align_up(req_end);
+        if hint > at && hint < end && end - hint >= min_split {
+            at = hint;
+        }
+        if at <= pos || at >= end {
+            return None;
+        }
+        g.segs[i].end = at;
+        let mut piece = Seg::new(at, at, end);
+        piece.owner = Some(worker);
+        g.segs.push(piece);
+        let idx = g.segs.len() - 1;
+        Some((Assignment { seg: idx, cursor: at, race: false }, AcquireKind::Split { at, end }))
     }
 
     /// A segment whose estimated completion is far behind what a typical connection of this
@@ -1017,5 +1215,59 @@ mod tests {
         assert_eq!(a.cursor, MIB + 10);
         assert!(t.claim(1, 2).is_none());
         assert_eq!(t.durable_states(), states);
+    }
+
+    #[test]
+    fn sequential_mode_forms_a_train_from_the_start() {
+        let t = SegmentTable::new(Some(64 * MIB), MIB, true);
+        t.set_sequential(true);
+        let (a0, _) = t.acquire(0, false).unwrap();
+        assert_eq!(a0.cursor, 0);
+        let (a1, k1) = t.acquire(1, false).unwrap();
+        assert_eq!(k1, AcquireKind::Split { at: 4 * MIB, end: 64 * MIB });
+        let (a2, k2) = t.acquire(2, false).unwrap();
+        assert_eq!(k2, AcquireKind::Split { at: 8 * MIB, end: 64 * MIB });
+        assert!(a1.cursor < a2.cursor);
+        // Bytes on disk count only once written, and only contiguously from the offset.
+        t.advance(a0.seg, 0, 0, MIB);
+        t.on_flushed(a0.seg, 0, MIB);
+        assert_eq!(t.available_from(0), MIB);
+        assert_eq!(t.available_from(MIB / 2), MIB / 2);
+        t.advance(a1.seg, 1, 4 * MIB, MIB);
+        t.on_flushed(a1.seg, 4 * MIB, MIB);
+        assert_eq!(t.available_from(0), MIB, "a hole stops the contiguous run");
+        assert_eq!(t.available_from(4 * MIB), MIB);
+    }
+
+    #[test]
+    fn a_focus_sends_the_next_idle_worker_there() {
+        let t = SegmentTable::new(Some(64 * MIB), MIB, true);
+        t.set_sequential(true);
+        t.acquire(0, false).unwrap();
+        let (busy, _) = t.acquire(1, false).unwrap();
+        assert_eq!(busy.cursor, 4 * MIB);
+        t.set_focus(60 * MIB + 100);
+        // The connection furthest ahead stops after a little more, so it's free in a moment…
+        let states = t.durable_states();
+        assert!(states.iter().any(|s| s.start == 4 * MIB && s.end == 4 * MIB + 64 * 1024), "{states:?}");
+        // …and the next idle worker takes the jump.
+        let (a, kind) = t.acquire(2, false).unwrap();
+        assert_eq!(a.cursor, 60 * MIB);
+        assert_eq!(kind, AcquireKind::Unowned);
+        // Asking again for the same place cuts nobody else.
+        t.set_focus(60 * MIB + 200);
+        assert_eq!(t.durable_states().len(), states.len());
+        // A place a connection reaches soon anyway changes nothing.
+        let t = SegmentTable::new(Some(64 * MIB), MIB, true);
+        t.set_sequential(true);
+        t.acquire(0, false).unwrap();
+        t.set_focus(32 * 1024);
+        assert_eq!(t.durable_states().len(), 1);
+        // Without sequential mode a focus changes nothing.
+        let t = SegmentTable::new(Some(64 * MIB), MIB, true);
+        t.acquire(0, false).unwrap();
+        t.set_focus(60 * MIB);
+        let (_, kind) = t.acquire(1, false).unwrap();
+        assert_eq!(kind, AcquireKind::Split { at: 32 * MIB, end: 64 * MIB });
     }
 }

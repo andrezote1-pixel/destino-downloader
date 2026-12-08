@@ -1076,3 +1076,122 @@ pub async fn clipboard_write(text: String) -> CmdResult<()> {
 pub async fn data_dir(app: AppHandle) -> CmdResult<PathBuf> {
     Ok(app.state::<Core>().data_dir().to_path_buf())
 }
+
+// ----- Destino ---------------------------------------------------------------------------
+
+/// What to do once these downloads finish (shut down, sleep…); `None` clears it.
+#[tauri::command]
+pub async fn set_finish_action(
+    core: State<'_, Core>,
+    ids: Vec<String>,
+    action: Option<PostAction>,
+) -> CmdResult<()> {
+    core.set_finish_action(&ids, action);
+    Ok(())
+}
+
+/// "Download in order" on or off.
+#[tauri::command]
+pub async fn set_sequential(core: State<'_, Core>, ids: Vec<String>, on: bool) -> CmdResult<()> {
+    core.set_sequential(&ids, on);
+    Ok(())
+}
+
+/// Unpacks a finished archive now (with a password typed by the user, saved when `remember`).
+#[tauri::command]
+pub async fn unpack_item(
+    core: State<'_, Core>,
+    id: String,
+    password: Option<String>,
+    remember: bool,
+) -> CmdResult<()> {
+    core.extract_now(&id, password, remember).map_err(err)
+}
+
+#[tauri::command]
+pub async fn archive_passwords(core: State<'_, Core>) -> CmdResult<Vec<String>> {
+    Ok(core.archive_passwords())
+}
+
+#[tauri::command]
+pub async fn set_archive_passwords(
+    core: State<'_, Core>,
+    passwords: Vec<String>,
+) -> CmdResult<()> {
+    core.set_archive_passwords(passwords).map_err(err)
+}
+
+/// Stops sharing a finished torrent.
+#[tauri::command]
+pub async fn stop_seeding(core: State<'_, Core>, id: String) -> CmdResult<()> {
+    core.stop_seeding(&id);
+    Ok(())
+}
+
+/// Whether each link of a batch answers, with its name and size.
+#[tauri::command]
+pub async fn check_links(
+    core: State<'_, Core>,
+    batch_id: String,
+    urls: Vec<String>,
+) -> CmdResult<Vec<prism_core::manager::LinkCheck>> {
+    Ok(core.check_links(&batch_id, urls).await)
+}
+
+/// Opens the download in a video player while it downloads. Returns the player's name
+/// ("VLC", "MPC-HC"…), or "browser" when none is installed.
+#[tauri::command]
+pub async fn watch_item(core: State<'_, Core>, app: AppHandle, id: String) -> CmdResult<String> {
+    let url = core.watch_url(&id).await.map_err(err)?;
+    if let Some((name, exe)) = find_player() {
+        let mut cmd = std::process::Command::new(&exe);
+        cmd.arg(&url);
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW (the player opens its own)
+        }
+        if cmd.spawn().is_ok() {
+            return Ok(name.into());
+        }
+    }
+    app.opener().open_url(&url, None::<&str>).map_err(err)?;
+    Ok("browser".into())
+}
+
+/// The first video player installed (they all open an http link and seek in it).
+fn find_player() -> Option<(&'static str, PathBuf)> {
+    let roots: Vec<PathBuf> = ["ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"]
+        .iter()
+        .filter_map(|v| std::env::var_os(v).map(PathBuf::from))
+        .collect();
+    let candidates: [(&str, &[&str]); 5] = [
+        ("VLC", &["VideoLAN\\VLC\\vlc.exe"]),
+        (
+            "MPC-HC",
+            &[
+                "MPC-HC\\mpc-hc64.exe",
+                "MPC-HC\\mpc-hc.exe",
+                "K-Lite Codec Pack\\MPC-HC64\\mpc-hc64.exe",
+                "K-Lite Codec Pack\\MPC-HC\\mpc-hc.exe",
+            ],
+        ),
+        ("MPC-BE", &["MPC-BE x64\\mpc-be64.exe", "MPC-BE\\mpc-be.exe"]),
+        (
+            "PotPlayer",
+            &["DAUM\\PotPlayer\\PotPlayerMini64.exe", "DAUM\\PotPlayer\\PotPlayerMini.exe"],
+        ),
+        ("mpv", &["mpv\\mpv.exe", "Programs\\mpv\\mpv.exe"]),
+    ];
+    for (name, rels) in candidates {
+        for root in &roots {
+            for rel in rels {
+                let p = root.join(rel);
+                if p.is_file() {
+                    return Some((name, p));
+                }
+            }
+        }
+    }
+    None
+}

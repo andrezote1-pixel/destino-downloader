@@ -166,3 +166,22 @@
 .sfold > summary:hover { background: rgb(255 255 255 / 0.03); border-radius: 8px; }
 .sfold__body { padding: 0 14px 14px; }
 .sfold__body > .lead:first-child { margin-top: 0; }
+
+/* Destino 1.3: assistir, em ordem, ação ao terminar, extração e compartilhamento */
+.dd-extra { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 14px; padding: 12px; border-radius: 10px; background: color-mix(in srgb, var(--accent, #6b4cff) 7%, transparent); border: 1px solid color-mix(in srgb, var(--accent, #6b4cff) 18%, transparent); }
+.dd-extra__row { display: flex; align-items: center; gap: 10px; min-height: 30px; font-size: 13px; }
+.dd-extra__row .dd-drawer__label { flex: 0 0 auto; margin: 0; }
+.dd-extra__row .ellipsis { flex: 1 1 auto; min-width: 0; }
+.dd-extra__select { margin-left: auto; height: 28px; border-radius: 7px; padding: 0 8px; background: var(--surface-2, transparent); color: inherit; border: 1px solid var(--border, rgba(127,127,127,.3)); font: inherit; }
+.dd-pkg { border: 1px solid var(--border, rgba(127,127,127,.25)); border-radius: 10px; margin-bottom: 10px; overflow: hidden; }
+.dd-pkg__head { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: color-mix(in srgb, var(--accent, #6b4cff) 7%, transparent); font-size: 13px; }
+.dd-pkg__head input[type="text"] { flex: 1 1 auto; min-width: 0; height: 28px; border-radius: 7px; padding: 0 8px; background: transparent; color: inherit; border: 1px solid var(--border, rgba(127,127,127,.3)); font: inherit; font-weight: 600; }
+.dd-pkg__head select { height: 28px; border-radius: 7px; background: transparent; color: inherit; border: 1px solid var(--border, rgba(127,127,127,.3)); font: inherit; }
+.dd-pkg__row { display: grid; grid-template-columns: 22px minmax(0, 1fr) 90px 22px; gap: 8px; align-items: center; padding: 5px 12px; font-size: 12.5px; border-top: 1px solid var(--border, rgba(127,127,127,.15)); }
+.dd-pkg__row .tnum { text-align: right; opacity: .75; }
+.dd-dot { width: 9px; height: 9px; border-radius: 50%; background: rgba(127,127,127,.5); justify-self: center; }
+.dd-dot--ok { background: var(--success, #2fa84f); }
+.dd-dot--bad { background: var(--danger, #d64545); }
+.dd-pwlist { display: flex; flex-direction: column; gap: 6px; }
+.dd-pwlist__item { display: flex; align-items: center; gap: 8px; font-family: var(--font-mono, monospace); font-size: 12.5px; padding: 4px 8px; border-radius: 7px; background: color-mix(in srgb, currentColor 5%, transparent); }
+.dd-pwlist__item span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }

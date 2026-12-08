@@ -28,6 +28,7 @@ export function Dialogs() {
       <SpeedLimitDialog ids={dialog?.kind === "speedLimit" ? dialog.ids : null} onClose={close} />
       <RefreshUrlDialog id={dialog?.kind === "refreshUrl" ? dialog.id : null} onClose={close} />
       <RedownloadDialog ids={dialog?.kind === "redownload" ? dialog.ids : null} onClose={close} />
+      <ArchivePasswordDialog id={dialog?.kind === "archivePassword" ? dialog.id : null} onClose={close} />
     </>
   );
 }
@@ -430,6 +431,48 @@ export function expandPreview(pattern: string): { first: string; last: string; c
 }
 
 // ---------------------------------------------------------------------------------------
+
+/** Destino: the password of an archive none of the saved passwords opened. */
+function ArchivePasswordDialog({ id, onClose }: { id: string | null; onClose: () => void }) {
+  const item = useApp((s) => (id ? s.items[id] : undefined));
+  const [password, setPassword] = useState("");
+  const [remember, setRemember] = useState(true);
+  useEffect(() => setPassword(""), [id]);
+  if (!item) return null;
+  const save = async () => {
+    if (!password) return;
+    const ok = await attempt(api.unpackItem(item.id, password, remember).then(() => true), t("Could not unpack"));
+    if (ok) onClose();
+  };
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      width={460}
+      title={t("Archive password")}
+      icon={<Icon name="key" size={18} className="text-accent" />}
+      footer={
+        <>
+          <span className="spacer" />
+          <button type="button" className="btn btn--ghost" onClick={onClose}>
+            {t("Cancel")}
+          </button>
+          <button type="button" className="btn btn--primary" disabled={!password} onClick={() => void save()}>
+            {t("Unpack")}
+          </button>
+        </>
+      }
+    >
+      <p className="dialog-text">{t("{name} is protected and none of the saved passwords opened it.", { name: item.fileName })}</p>
+      <Field label={t("Password")}>
+        <TextField value={password} onChange={setPassword} type="password" autoFocus onEnter={() => void save()} label={t("Password")} />
+      </Field>
+      <Checkbox checked={remember} onChange={setRemember} label={t("Save it for the next archives")}>
+        {t("Save it for the next archives")}
+      </Checkbox>
+    </Modal>
+  );
+}
 
 function SpeedLimitDialog({ ids, onClose }: { ids: string[] | null; onClose: () => void }) {
   const current = useApp((s) => (ids?.length ? s.items[ids[0]]?.speedLimit ?? 0 : 0));

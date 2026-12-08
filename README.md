@@ -85,6 +85,7 @@ A janela foi pensada para ter só o necessário à vista.
 - **Novas tentativas automáticas:** se a conexão falhar, tenta de novo sozinho (20 vezes por padrão, com espera crescente).
 - **Retomar ao abrir o programa:** o que estava baixando quando o programa fechou continua sozinho.
 - **Conferência de integridade (checksum):** quando o site informa o código de verificação do arquivo, o programa confere se ele chegou inteiro.
+- **Ao terminar este download:** clique com o botão direito num download (ou abra os detalhes) e escolha desligar, suspender, hibernar, bloquear o computador, fechar o Destino ou tocar um som quando **aquele** download terminar — com a mesma contagem regressiva que dá para cancelar. Se ele for um compactado, a ação espera a extração acabar.
 - **Link expirado:** muitos links de download valem só por algumas horas. Quando um vence no meio do caminho, abre a janela **"O link expirou"**: mostra o que foi guardado e deixa colar o link novo, abrir a página de origem ou esperar o link novo ser copiado. O download continua do ponto em que parou.
 
 <p align="center"><img src="docs/destino/04-link-expirado.png" alt="Janela O link expirou" width="760"></p>
@@ -98,6 +99,13 @@ A janela foi pensada para ter só o necessário à vista.
 - **Manter na lista:** um cadeado impede que o download seja apagado sem querer.
 - **Arquivo sumido:** se você mover ou apagar um arquivo baixado, a lista avisa.
 - **Arrastar para fora:** arraste o ícone de um download concluído para uma pasta, um e-mail ou um chat.
+
+### 📦 Extração automática
+
+- **`.zip`, `.7z` e `.rar` se extraem sozinhos** quando terminam de baixar, inclusive os divididos em partes (`curso.part1.rar`, `filme.7z.001`, `fotos.zip.001`, `.r00`): o programa espera **todas** as partes chegarem e extrai na própria pasta do download.
+- **Senhas salvas:** em *Opções › Downloads › Extração de arquivos* você guarda as senhas que costuma usar (as de sites de cursos, por exemplo). Elas são testadas em ordem e ficam **protegidas pelo Windows** para o seu usuário (DPAPI): outro usuário ou outro computador não consegue lê-las.
+- **Nenhuma senha serviu?** A linha mostra *"precisa de senha para extrair"* com o botão **Informar senha**; dá para marcar *"Salvar para os próximos arquivos"*.
+- **Apagar o compactado depois** (opcional), só quando tudo saiu certo. Arquivos com caminhos perigosos (`..\`) são barrados.
 
 ### 🌙 Filas, agendador e limites
 
@@ -122,8 +130,11 @@ A janela foi pensada para ter só o necessário à vista.
 - **Só uma parte do vídeo:** marque o início e o fim e baixe apenas o trecho.
 - **Playlists:** baixa todos os vídeos de uma lista.
 - **Legendas, capítulos e SponsorBlock** (pular trechos de patrocínio), configuráveis em *Opções › Navegador › Vídeo e transmissões*.
+- **Assistir enquanto baixa:** o botão ▷ **Assistir agora** (na linha, no menu ou nos detalhes) abre o vídeo no **VLC, MPC-HC, MPC-BE, PotPlayer ou mpv** — o primeiro que estiver instalado, ou no navegador se não houver nenhum. O download passa a **baixar em ordem**, do começo para o fim, e se você pular para outro ponto do vídeo uma conexão vai buscar aquele trecho na hora. Funciona com downloads comuns e com torrents.
 - **Transmissões HLS e DASH** (`.m3u8`, `.mpd`): o programa junta os pedaços e entrega um arquivo só.
 - **Ferramentas de vídeo e áudio:** *Converter* para outro formato e *Diminuir* o tamanho de um arquivo (menu *Ferramentas*).
+
+<p align="center"><img src="docs/destino/14-assistir.png" alt="Assistir agora e Ao terminar este download" width="760"></p>
 
 ### 🧲 Torrents
 
@@ -133,13 +144,19 @@ A janela foi pensada para ter só o necessário à vista.
 - **Escolher os arquivos** antes de começar, com filtro por extensão (`*.mkv, *.srt`).
 - **Saúde do torrent numa frase:** *"Boa: 34 pessoas enviando"*, *"Fraca: 2 pessoas enviando"* ou *"Parada: ninguém enviando agora"*.
 - **Rastreadores extras** adicionados a todo torrent (*Opções › Avançado › Conexão*).
-- Torrents concluídos continuam compartilhando enquanto o programa está aberto.
+- **Compartilhar depois de terminar:** um torrent concluído continua enviando para outras pessoas enquanto o programa está aberto, até a **proporção** (1,0 = devolveu tanto quanto baixou) ou o **tempo** que você escolher; a linha mostra *"compartilhando · ↑ 820 KB/s · proporção 0,52"* e o menu tem **Parar de compartilhar**.
+- **Limite de envio só para torrents**, separado do limite de download (*Opções › Velocidade e agenda › Torrents*).
+- **Baixar em ordem** (para assistir enquanto baixa), por torrent ou para todos os novos.
 
 ### 🔗 Vários links de uma vez
 
 <p align="center"><img src="docs/destino/12-varios-links.png" alt="Vários links" width="760"></p>
 
 - **Colar uma lista de links:** o programa mostra todos, com tipo e tamanho, para marcar o que baixar.
+<p align="center"><img src="docs/destino/13-pacotes.png" alt="Pacotes de links verificados" width="660"></p>
+
+- **Pacotes (como no JDownloader):** os links que formam um mesmo arquivo — as partes de um `.rar` ou de um `.7z` — viram um **pacote**, com nome editável e **uma pasta só para ele**. Cada pacote pode ir para uma **fila** diferente (por exemplo, o curso inteiro para a *Madrugada*).
+- **Verificar links:** antes de baixar, o botão confere em cada servidor se o arquivo ainda existe e qual o tamanho; os que estão fora do ar ficam com um ponto vermelho e saem da seleção.
 - **Padrões numéricos:** `arquivo[001-120].jpg` vira 120 links.
 - **Captura de site:** percorre as páginas de um site e lista os arquivos encontrados, com filtros por tipo, tamanho e profundidade (*Ferramentas › Captura de site*).
 - **Área de transferência:** quando você copia um link de download, o programa oferece baixar (pode ser desligado).
@@ -260,9 +277,9 @@ e só dificultaria trazer correções do Prism no futuro.
 
 ## Limitações conhecidas
 
-- **Torrent:** baixar em ordem, limite de envio próprio e proporção de compartilhamento ainda não têm opção na janela.
-- **Desligar ao terminar** existe por fila; ainda não há a opção por download individual.
-- **Descompactar automaticamente com senhas salvas**, **assistir enquanto baixa** e os pacotes de links no estilo JDownloader estão nos próximos passos.
+- **Compartilhar torrent** só acontece com o programa aberto; ao fechar e abrir de novo, os torrents já concluídos não voltam a compartilhar.
+- **Assistir enquanto baixa** depende do servidor aceitar pedir partes do arquivo (quase todos aceitam); vídeos do YouTube e transmissões HLS/DASH só podem ser assistidos depois de prontos, porque o programa junta áudio e vídeo no final.
+- **Extração:** `.zip`, `.7z` e `.rar` (incluindo RAR5). Outros formatos (`.tar.gz`, `.iso`) ficam como estão.
 
 ---
 

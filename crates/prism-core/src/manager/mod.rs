@@ -12,6 +12,7 @@ mod grab;
 mod jobs;
 mod peek;
 mod queues;
+mod destino;
 
 pub(crate) use capture::wildcard;
 pub use capture::{
@@ -21,6 +22,7 @@ pub use capture::{
 pub use jobs::ItemDetails;
 pub(crate) use jobs::{engine_config, http_preference, proxy_for};
 pub use peek::{PeekProblem, ZipFile};
+pub use destino::LinkCheck;
 
 use crate::categories;
 use crate::db::Db;
@@ -139,6 +141,8 @@ pub(crate) struct Inner {
     pub ext_install_type: Mutex<Option<String>>,
     /// The Tools' jobs (convert, make smaller, ZIP).
     pub media: crate::media::MediaJobs,
+    /// Destino: seeding, watch links, unpacking.
+    pub destino: destino::DestinoState,
 }
 
 /// Cheap, cloneable handle to the application core.
@@ -265,6 +269,7 @@ impl Core {
             ext_version: Mutex::new(ext_version),
             ext_install_type: Mutex::new(ext_install_type),
             media: Default::default(),
+            destino: Default::default(),
         }));
         core.apply_runtime_settings();
         core.spawn_background(outcome_rx);
@@ -440,7 +445,7 @@ impl Core {
         self.apply_engine_config();
         self.0.video.set_options(jobs::video_options(&s));
         if let Some(t) = self.0.torrent.get() {
-            t.set_limits(global, global);
+            t.set_limits(global, upload_limit(&s, global));
             t.set_extra_trackers(s.connection.extra_trackers());
         }
     }
@@ -1147,6 +1152,7 @@ impl Core {
                                 kind: "complete".into(),
                             });
                         }
+                        self.after_finished(&item);
                         self.emit(CoreEvent::Completed(item));
                     } else {
                         self.emit(CoreEvent::Failed(item));
@@ -1222,7 +1228,7 @@ impl Core {
         } else {
             0
         };
-        engine.set_limits(global, global);
+        engine.set_limits(global, upload_limit(&s, global));
         engine.set_extra_trackers(s.connection.extra_trackers());
         Ok(engine)
     }
@@ -1693,5 +1699,15 @@ mod tests {
         std::fs::write(&part, "x").unwrap();
         remove_item_files(&item("next.zip"));
         assert!(!part.exists());
+    }
+}
+
+/// Destino: torrent upload limit — the one set for torrents, the global limit when it's lower
+/// (0 = none).
+pub(crate) fn upload_limit(s: &Settings, global: u64) -> u64 {
+    match (s.torrent.upload_limit, global) {
+        (0, g) => g,
+        (u, 0) => u,
+        (u, g) => u.min(g),
     }
 }

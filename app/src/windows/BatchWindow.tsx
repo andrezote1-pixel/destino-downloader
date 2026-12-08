@@ -10,7 +10,8 @@ import { fileExtension, formatBytes, hostOf } from "../lib/format";
 import { t, tk, tr } from "../lib/i18n";
 import { categoryIcon, displayName } from "../lib/present";
 import { useApp, useCategoriesShown } from "../lib/store";
-import type { BatchInfo, StartMode } from "../lib/types";
+import { groupPackages } from "../lib/packages";
+import type { BatchInfo, LinkCheck, StartMode } from "../lib/types";
 import { attempt } from "../lib/ui";
 import { pickFolder, win } from "../lib/win";
 
@@ -63,11 +64,19 @@ export default function BatchWindow({ id }: { id: string }) {
   const categories = useApp((s) => s.categories);
   const showCats = useCategoriesShown();
   const queues = useApp((s) => s.queues);
+  // Destino: packages (a folder each), the link check, and packages sent to a queue.
+  const [grouped, setGrouped] = useState(false);
+  const [pkgNames, setPkgNames] = useState<Record<string, string>>({});
+  const [pkgQueue, setPkgQueue] = useState<Record<string, string>>({});
+  const [checks, setChecks] = useState<Record<string, LinkCheck>>({});
+  const [checking, setChecking] = useState(false);
 
   useEffect(() => {
     void api.getBatch(id).then((b) => {
       setBatch(b);
       if (b) setChecked(new Set(b.entries.map((e) => e.url)));
+      // Packages start on when links really go together (the parts of an archive).
+      if (b) setGrouped(groupPackages(b.entries, (e) => e.fileName || e.url.split("/").pop() || "").some((p) => p.entries.length > 1));
     });
   }, [id]);
 
@@ -89,9 +98,36 @@ export default function BatchWindow({ id }: { id: string }) {
     shown.forEach((e) => (on ? n.add(e.url) : n.delete(e.url)));
     setChecked(n);
   };
+  const sizeOf = (e: { url: string; size?: number | null }) => checks[e.url]?.size ?? e.size ?? null;
+  const nameOf = (e: { url: string; fileName: string }) => names[e.url] || checks[e.url]?.fileName || e.fileName || e.url.split("/").pop() || "";
+  const packages = useMemo(() => groupPackages(shown, nameOf), [shown, names, checks]); // eslint-disable-line react-hooks/exhaustive-deps
+  const checkLinks = async () => {
+    setChecking(true);
+    const r = await attempt(api.checkLinks(id, shown.map((e) => e.url)), t("Could not check the links"));
+    setChecking(false);
+    if (!r) return;
+    const next = { ...checks };
+    for (const c of r) next[c.url] = c;
+    setChecks(next);
+    // Links that are gone leave the selection.
+    const n = new Set(checked);
+    r.filter((c) => !c.online).forEach((c) => n.delete(c.url));
+    setChecked(n);
+  };
   const confirm = async (mode: StartMode) => {
     setBusy(true);
-    const n = await attempt(api.confirmBatch({ id, urls: sel.map((e) => e.url), saveDir: dir || undefined, mode, names }), t("Could not add the downloads"));
+    const packageOf: Record<string, string> = {};
+    const packageQueues: Record<string, string> = {};
+    if (grouped)
+      for (const p of groupPackages(sel, nameOf)) {
+        const name = (pkgNames[p.key] ?? p.name).trim() || p.name;
+        p.entries.forEach((e) => (packageOf[e.url] = name));
+        if (pkgQueue[p.key]) packageQueues[name] = pkgQueue[p.key];
+      }
+    const n = await attempt(
+      api.confirmBatch({ id, urls: sel.map((e) => e.url), saveDir: dir || undefined, mode, names, packages: packageOf, packageQueues }),
+      t("Could not add the downloads"),
+    );
     setBusy(false);
     if (n !== undefined) void win.close();
   };
@@ -117,6 +153,63 @@ export default function BatchWindow({ id }: { id: string }) {
         </div>
         <TextField value={ext} onChange={setExt} label={t("Filter by extension")} icon="filter" placeholder={t("Extensions: zip pdf")} />
       </div>
+      {grouped ? (
+        <div className="gtable batch__table batch__pkgs">
+          <div className="gtable__rows">
+            {packages.map((p) => {
+              const on = p.entries.filter((e) => checked.has(e.url));
+              const setPkg = (v: boolean) => {
+                const n = new Set(checked);
+                p.entries.forEach((e) => (v ? n.add(e.url) : n.delete(e.url)));
+                setChecked(n);
+              };
+              return (
+                <div key={p.key} className="dd-pkg">
+                  <div className="dd-pkg__head">
+                    <Checkbox checked={on.length === p.entries.length} indeterminate={on.length > 0 && on.length < p.entries.length} label={t("Select package {name}", { name: p.name })} onChange={setPkg} />
+                    <Icon name="folder" size={15} />
+                    <input type="text" value={pkgNames[p.key] ?? p.name} aria-label={t("Package name")} spellCheck={false} onChange={(ev) => setPkgNames({ ...pkgNames, [p.key]: ev.target.value })} />
+                    <span className="dim tnum">
+                      {t("{count} files", { count: p.entries.length })} · {formatBytes(p.entries.reduce((s, e) => s + (sizeOf(e) ?? 0), 0))}
+                    </span>
+                    <select value={pkgQueue[p.key] ?? ""} aria-label={t("Queue of the package")} onChange={(ev) => setPkgQueue({ ...pkgQueue, [p.key]: ev.target.value })}>
+                      <option value="">{t("Like the others")}</option>
+                      {queues.map((q) => (
+                        <option key={q.id} value={q.id}>
+                          {t("Queue: {name}", { name: displayName(q.name) })}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  {p.entries.map((e) => {
+                    const c = checks[e.url];
+                    const toggle = () => {
+                      const n = new Set(checked);
+                      if (n.has(e.url)) n.delete(e.url);
+                      else n.add(e.url);
+                      setChecked(n);
+                    };
+                    return (
+                      <div key={e.url} className={`dd-pkg__row${checked.has(e.url) ? "" : " is-off"}`} onClick={toggle}>
+                        <Checkbox checked={checked.has(e.url)} label={t("Select {name}", { name: nameOf(e) })} onChange={toggle} />
+                        <span className="nm ellipsis" title={e.url}>
+                          <b>{nameOf(e)}</b> <small className="dim">{hostOf(e.url)}</small>
+                        </span>
+                        <span className="tnum">{formatBytes(sizeOf(e))}</span>
+                        <span
+                          className={`dd-dot${c ? (c.online ? " dd-dot--ok" : " dd-dot--bad") : ""}`}
+                          title={c ? (c.online ? t("Online") : (c.error ?? t("Offline"))) : t("Not checked")}
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })}
+            {!shown.length && <p className="wempty">{batch ? t("No links match the filter.") : t("Loading…")}</p>}
+          </div>
+        </div>
+      ) : (
       <div className={`gtable batch__table${showCats ? "" : " nocat"}`}>
         <div className="grow2 h">
           <Checkbox checked={allShown} indeterminate={!allShown && shown.some((e) => checked.has(e.url))} label={t("Select all shown")} onChange={(v) => setAll(v)} />
@@ -167,6 +260,7 @@ export default function BatchWindow({ id }: { id: string }) {
           {!shown.length && <p className="wempty">{batch ? t("No links match the filter.") : t("Loading…")}</p>}
         </div>
       </div>
+      )}
       <div className="batch__save">
         <span className="field__label">{t("Save to")}</span>
         <div className="withbtn">
@@ -184,9 +278,15 @@ export default function BatchWindow({ id }: { id: string }) {
         <button type="button" className="btn btn--ghost btn--sm" onClick={() => setAll(false)}>
           {t("Select none")}
         </button>
+        <button type="button" className={`btn btn--ghost btn--sm${grouped ? " is-on" : ""}`} aria-pressed={grouped} onClick={() => setGrouped(!grouped)}>
+          <Icon name="folder" size={14} /> {t("Packages")}
+        </button>
+        <button type="button" className="btn btn--ghost btn--sm" disabled={checking || !shown.length} onClick={() => void checkLinks()}>
+          <Icon name="globe" size={14} /> {checking ? t("Checking…") : t("Check links")}
+        </button>
         <span className="spacer" />
         <span className="sumtext">
-          {tr("{selected} of {total} · {size}", { selected: <b>{sel.length}</b>, total: entries.length, size: <b>{formatBytes(sel.reduce((s, e) => s + (e.size ?? 0), 0))}</b> })}
+          {tr("{selected} of {total} · {size}", { selected: <b>{sel.length}</b>, total: entries.length, size: <b>{formatBytes(sel.reduce((s, e) => s + (sizeOf(e) ?? 0), 0))}</b> })}
         </span>
         <div className="split">
           <button type="button" className="btn" disabled={!sel.length || busy} onClick={() => confirm({ type: "later" })}>

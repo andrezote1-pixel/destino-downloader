@@ -166,6 +166,55 @@ pub struct DownloadItem {
     /// Kept in the list: "Remove completed" leaves it (#217).
     #[serde(default)]
     pub pinned: bool,
+    /// Destino: what else this download carries (finish action, order, extraction, package).
+    #[serde(default)]
+    pub extra: ItemExtra,
+}
+
+/// Destino: per-download options and states that Prism didn't have.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+#[serde(default, rename_all = "camelCase")]
+pub struct ItemExtra {
+    /// Run once this download finishes (shut down, sleep…), then forgotten.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub on_complete: Option<PostAction>,
+    /// Download in order, to watch while downloading.
+    pub sequential: bool,
+    /// The package (a group of links added together) it belongs to.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub package: Option<String>,
+    /// Unpacking after it finished.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub extract: Option<ExtractState>,
+    /// Torrent sharing after it finished.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub seeding: Option<SeedState>,
+}
+
+/// Destino: where unpacking a finished archive stands.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+#[serde(default, rename_all = "camelCase")]
+pub struct ExtractState {
+    /// "waiting" (other volumes still downloading), "running", "done", "password", "failed".
+    pub state: String,
+    /// 0–1 while running.
+    pub progress: f32,
+    pub dir: Option<PathBuf>,
+    pub files: usize,
+    pub error: Option<String>,
+}
+
+/// Destino: a finished torrent still sharing.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+#[serde(default, rename_all = "camelCase")]
+pub struct SeedState {
+    pub active: bool,
+    pub uploaded: u64,
+    pub upload_speed: u64,
+    pub ratio: f64,
+    pub peers: u32,
+    /// Why it stopped: "ratio", "time", "user".
+    pub stopped: Option<String>,
 }
 
 impl DownloadItem {

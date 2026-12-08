@@ -34,31 +34,31 @@ fn spec(kind: &str) -> Spec {
         min_size: None,
     };
     match kind {
-        "capture" => s(600.0, 440.0, true, false, "Download File"),
-        "batch" => s(820.0, 600.0, true, true, "Download Links"),
-        "video" => s(680.0, 640.0, true, true, "Download Video"),
-        "complete" => s(500.0, 300.0, true, false, "Download Complete"),
+        "capture" => s(600.0, 440.0, true, false, "Baixar arquivo"),
+        "batch" => s(820.0, 600.0, true, true, "Baixar vários links"),
+        "video" => s(680.0, 640.0, true, true, "Baixar vídeo"),
+        "complete" => s(500.0, 300.0, true, false, "Download concluído"),
         "details" => Spec {
             min_size: Some((640.0, 480.0)),
-            ..s(760.0, 600.0, false, true, "Download Details")
+            ..s(760.0, 600.0, false, true, "Detalhes do download")
         },
         // The auto-opened progress popup: header + connections only, no speed chart/stats —
         // matches IDM's simpler always-on progress dialog, so it's shorter than "details".
         "progress" => Spec {
             min_size: Some((640.0, 340.0)),
-            ..s(700.0, 420.0, false, true, "Downloading")
+            ..s(700.0, 420.0, false, true, "Baixando")
         },
-        "torrent" => s(680.0, 600.0, true, true, "Add Torrent"),
+        "torrent" => s(680.0, 600.0, true, true, "Adicionar torrent"),
         "model" => Spec {
             min_size: Some((600.0, 520.0)),
-            ..s(760.0, 680.0, false, true, "Download Model")
+            ..s(760.0, 680.0, false, true, "Baixar modelo de IA")
         },
         // Convert / Make smaller: file cards, the choices and the jobs below.
         "tools" => Spec {
             min_size: Some((560.0, 540.0)),
-            ..s(640.0, 600.0, false, true, "Tools")
+            ..s(640.0, 600.0, false, true, "Ferramentas")
         },
-        "addurl" => s(600.0, 300.0, true, false, "Add URL"),
+        "addurl" => s(600.0, 300.0, true, false, "Adicionar link"),
         "mini" => s(360.0, 220.0, true, false, "Destino Downloader — Mini"),
         "dropzone" => s(
             112.0,

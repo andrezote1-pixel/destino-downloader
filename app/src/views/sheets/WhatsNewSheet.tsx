@@ -201,13 +201,17 @@ function ChangeList({ changes }: { changes: Change[] }) {
  * it starts hidden in the tray). A fresh install shows the onboarding instead and only records
  * the version.
  */
+const DESTINO = true;
+
 export function useWhatsNew() {
   const version = useApp((s) => s.version);
   const seen = useApp((s) => s.settings?.lastSeenVersion);
   const onboarded = useApp((s) => s.settings?.onboardingDone);
   useEffect(() => {
     if (!version || seen === undefined || onboarded === undefined || seen === version) return;
-    if (!onboarded || (seen && (!versionNewer(version, seen) || !bringsNews(seen)))) {
+    // Destino Downloader: a lista de novidades é a do projeto de origem (Prism) e não vale para
+    // ele; a versão vista é anotada sem abrir a janela.
+    if (DESTINO || !onboarded || (seen && (!versionNewer(version, seen) || !bringsNews(seen)))) {
       void patchSettings({ lastSeenVersion: version });
       return;
     }

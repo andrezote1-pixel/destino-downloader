@@ -12,6 +12,22 @@ import { copyText, pickFolder } from "./win";
 const items = (ids: string[]) => ids.map((id) => useApp.getState().items[id]).filter(Boolean);
 
 export const actions = {
+  /** Destino: opens the download in a video player, downloading it in order from now on. */
+  watch: async (id: string) => {
+    const player = await attempt(api.watchItem(id), t("Could not open the video"));
+    if (!player) return;
+    const it = useApp.getState().items[id];
+    if (it && it.status !== "completed")
+      toast(player === "browser" ? t("Opening in the browser") : t("Opening in {player}", { player }), {
+        body: t("It downloads in order from now on, so the player gets the start first. If it stops, wait a few seconds."),
+      });
+  },
+  /** Destino: unpacks a finished archive now; asks for the password when the saved ones don't open it. */
+  unpack: (id: string) => {
+    const it = useApp.getState().items[id];
+    if (it?.extra?.extract?.state === "password") useUi.getState().openDialog({ kind: "archivePassword", id });
+    else void attempt(api.unpackItem(id, null, false), t("Could not unpack"));
+  },
   resume: (ids: string[]) => {
     const go = items(ids).filter((i) => canResume(i.status) || i.status === "queued").map((i) => i.id);
     if (go.length) void attempt(api.startItems(go), t("Could not resume"));

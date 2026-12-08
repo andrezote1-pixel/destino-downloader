@@ -160,9 +160,10 @@ async function onDetermining(item: chrome.downloads.DownloadItem, suggest: (s?: 
       incognito: item.incognito,
     });
     if (!accepted) return release();
-    // Cancel before releasing so no Save-As dialog ever appears.
+    // The browser download is cancelled and erased: there is nothing left to name, and naming
+    // it anyway made Chrome log "Unchecked runtime.lastError: Invalid downloadId".
+    released = true;
     await cancelAndErase(item.id);
-    release();
   } catch (e) {
     console.error('[prism] capture error', e);
     release();

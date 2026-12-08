@@ -99,6 +99,68 @@ pub fn schedule_wake(unix_secs: i64) -> PResult<()> {
     imp::schedule_wake(unix_secs)
 }
 
+/// Destino: protects a secret for this user account (Windows: DPAPI, so another user or
+/// another computer can't read it back). Elsewhere it is stored as it is.
+pub fn protect(data: &[u8]) -> Vec<u8> {
+    #[cfg(windows)]
+    {
+        dpapi::protect(data).unwrap_or_else(|| data.to_vec())
+    }
+    #[cfg(not(windows))]
+    {
+        data.to_vec()
+    }
+}
+
+/// Reverses [`protect`]. `None` when it can't be read (another user, damaged data).
+pub fn unprotect(data: &[u8]) -> Option<Vec<u8>> {
+    #[cfg(windows)]
+    {
+        dpapi::unprotect(data)
+    }
+    #[cfg(not(windows))]
+    {
+        Some(data.to_vec())
+    }
+}
+
+#[cfg(windows)]
+mod dpapi {
+    use windows_sys::Win32::Foundation::LocalFree;
+    use windows_sys::Win32::Security::Cryptography::{
+        CRYPT_INTEGER_BLOB, CRYPTPROTECT_UI_FORBIDDEN, CryptProtectData, CryptUnprotectData,
+    };
+
+    fn run(data: &[u8], protect: bool) -> Option<Vec<u8>> {
+        let input = CRYPT_INTEGER_BLOB { cbData: data.len() as u32, pbData: data.as_ptr() as *mut u8 };
+        let mut output = CRYPT_INTEGER_BLOB { cbData: 0, pbData: std::ptr::null_mut() };
+        // SAFETY: the input blob points to `data`, alive for the call; the output is allocated
+        // by the system and freed below with LocalFree.
+        let ok = unsafe {
+            if protect {
+                CryptProtectData(&input, std::ptr::null(), std::ptr::null(), std::ptr::null(), std::ptr::null(), CRYPTPROTECT_UI_FORBIDDEN, &mut output)
+            } else {
+                CryptUnprotectData(&input, std::ptr::null_mut(), std::ptr::null(), std::ptr::null(), std::ptr::null(), CRYPTPROTECT_UI_FORBIDDEN, &mut output)
+            }
+        };
+        if ok == 0 || output.pbData.is_null() {
+            return None;
+        }
+        // SAFETY: the system returned `cbData` bytes at `pbData`.
+        let out = unsafe { std::slice::from_raw_parts(output.pbData, output.cbData as usize).to_vec() };
+        unsafe { LocalFree(output.pbData as _) };
+        Some(out)
+    }
+
+    pub fn protect(data: &[u8]) -> Option<Vec<u8>> {
+        run(data, true)
+    }
+
+    pub fn unprotect(data: &[u8]) -> Option<Vec<u8>> {
+        run(data, false)
+    }
+}
+
 #[cfg(windows)]
 mod imp {
     use super::*;

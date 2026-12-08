@@ -1,9 +1,9 @@
 // Pure presentation helpers: how an item's state, type and numbers are shown.
 
 import type { IconName } from "../design/icons/names";
-import { decimal, fileExtension, formatAgo, formatBytes, formatDuration, hostOf, percent } from "./format";
+import { decimal, fileExtension, formatAgo, formatBytes, formatDuration, formatSpeed, hostOf, percent } from "./format";
 import { t, tk } from "./i18n";
-import type { Category, DownloadItem, Progress, Queue, Status } from "./types";
+import type { Category, DownloadItem, PostAction, Progress, Queue, Status } from "./types";
 import { formatRange, ltr } from "./videoPart";
 
 export type Tone = "accent" | "success" | "warning" | "danger" | "info" | "neutral";
@@ -289,10 +289,69 @@ export function phraseOf(item: DownloadItem, progress: Progress | null | undefin
       else parts.push(item.error || t("Failed"));
       if (of && p.done) parts.push(of);
       break;
-    case "completed":
+    case "completed": {
       parts.push(formatBytes(p.total ?? p.done));
-      parts.push(item.finishedAt ? t("finished {when}", { when: lowerFirst(formatAgo(item.finishedAt)) }) : t("finished"));
+      const after = afterPhrase(item);
+      if (after) parts.push(after);
+      else parts.push(item.finishedAt ? t("finished {when}", { when: lowerFirst(formatAgo(item.finishedAt)) }) : t("finished"));
       break;
+    }
   }
+  if (status !== "completed" && item.extra?.onComplete && item.extra.onComplete.type !== "none")
+    parts.push(finishActionLabel(item.extra.onComplete));
   return parts.filter(Boolean).join(" · ");
+}
+
+/** Destino: what happens to a finished download now (unpacking, sharing), if anything. */
+export function afterPhrase(item: DownloadItem): string | null {
+  const x = item.extra?.extract;
+  if (x) {
+    switch (x.state) {
+      case "waiting":
+        return t("unpacks when the other parts finish");
+      case "running":
+        return t("unpacking {percent}", { percent: formatPct(x.progress * 100) });
+      case "done":
+        return x.files ? t("unpacked · {count} files", { count: x.files }) : t("unpacked");
+      case "password":
+        return t("needs a password to unpack");
+      case "failed":
+        return t("could not unpack");
+    }
+  }
+  const s = item.extra?.seeding;
+  if (s?.active) return t("sharing · ↑ {speed} · ratio {ratio}", { speed: formatSpeed(s.uploadSpeed), ratio: decimal(s.ratio.toFixed(2)) });
+  return null;
+}
+
+/** Destino: the label of a finish action ("then shuts down"). */
+export function finishActionLabel(a: PostAction): string {
+  switch (a.type) {
+    case "shutdown":
+      return t("then shuts down");
+    case "sleep":
+      return t("then sleeps");
+    case "hibernate":
+      return t("then hibernates");
+    case "lock":
+      return t("then locks");
+    case "exit":
+      return t("then closes Destino");
+    case "sound":
+      return t("then plays a sound");
+    default:
+      return "";
+  }
+}
+
+/** Destino: whether a file can be watched in a player (video or audio). */
+export function isPlayable(fileName: string): boolean {
+  return /\.(mp4|m4v|mkv|webm|avi|mov|ts|mpg|mpeg|wmv|flv|mp3|m4a|flac|ogg|opus|wav)$/i.test(fileName);
+}
+
+/** Destino: "Watch now" fits this item (a video/audio file or a torrent, running or done). */
+export function canWatch(item: DownloadItem): boolean {
+  if (item.kind === "video" || item.kind === "hls" || item.kind === "dash") return item.status === "completed";
+  if (item.kind === "torrent") return item.status !== "failed";
+  return isPlayable(item.fileName) && item.status !== "failed";
 }

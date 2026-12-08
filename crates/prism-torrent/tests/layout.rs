@@ -358,3 +358,33 @@ async fn the_piece_map_shows_the_pieces_on_disk() {
     assert!(engine.pieces("0123", 10).is_none());
     engine.shutdown().await;
 }
+
+/// Destino: the biggest file of a torrent read through the session (what a player gets while
+/// it downloads), from the start and after a jump.
+#[tokio::test]
+async fn the_biggest_file_can_be_read_from_any_point() {
+    use tokio::io::{AsyncReadExt, AsyncSeekExt};
+    let dir = tempfile::tempdir().unwrap();
+    let out = dir.path().join("Downloads");
+    let small = contents(1, PIECE / 2);
+    let film = contents(9, 6 * PIECE + 123);
+    let bytes = torrent("Série", &[(&["legenda.srt"], small.clone()), (&["episodio.mkv"], film.clone())]);
+    write(&out.join("Série").join("legenda.srt"), &small);
+    write(&out.join("Série").join("episodio.mkv"), &film);
+    let engine = TorrentEngine::start_offline(dir.path().join("d")).await.unwrap();
+    let (done, hash) = added(&engine, &TorrentSource::File(bytes), &out).await;
+    assert!(done);
+    let f = engine.largest_file(&hash).unwrap();
+    assert_eq!(f.size, film.len() as u64);
+    assert!(f.path.ends_with("episodio.mkv"), "{}", f.path);
+    let mut s = engine.stream(&hash, f.index).await.unwrap();
+    let mut head = vec![0u8; 1000];
+    s.read_exact(&mut head).await.unwrap();
+    assert_eq!(head, film[..1000]);
+    let at = 4 * PIECE as u64 + 77;
+    s.seek(std::io::SeekFrom::Start(at)).await.unwrap();
+    let mut rest = Vec::new();
+    s.read_to_end(&mut rest).await.unwrap();
+    assert_eq!(rest, film[at as usize..]);
+    engine.shutdown().await;
+}

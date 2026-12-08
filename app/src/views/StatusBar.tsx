@@ -18,7 +18,7 @@ export function StatusBar() {
     for (const i of Object.values(s.items)) {
       if (i.trashed) continue;
       if (isActive(s.progress[i.id]?.status ?? i.status)) active++;
-      if (i.kind === "torrent" && i.status === "completed") sharing++;
+      if (i.kind === "torrent" && i.status === "completed" && i.extra?.seeding?.active) sharing++;
     }
     return `${active}|${sharing}`;
   });

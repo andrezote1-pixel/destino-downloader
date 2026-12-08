@@ -7,7 +7,7 @@ import { Icon, type IconName } from "../../design/icons";
 import { type DeepPartial, patchSettings } from "../../lib/actions";
 import { api, type HfContext, type IntegrationStatus, type ToolStatus } from "../../lib/api";
 import { inkOn, parseHex, setCustomAccent } from "../../lib/color";
-import { formatAgo, formatDate } from "../../lib/format";
+import { decimal, formatAgo, formatDate } from "../../lib/format";
 import { getLocale, t, tk } from "../../lib/i18n";
 import { needsRepair } from "../../lib/integration";
 import { openUrl, REPO_URL } from "../../lib/links";
@@ -33,6 +33,8 @@ export const SECTIONS: Section[] = (
     { id: "connection", label: tk("Connection"), icon: "globe" },
     { id: "proxy", label: tk("Proxy"), icon: "proxy" },
     { id: "speed", label: tk("Speed & queues"), icon: "speed-limiter" },
+    { id: "torrent", label: tk("Torrents"), icon: "torrent" },
+    { id: "unpack", label: tk("Unpacking archives"), icon: "file-archive" },
     { id: "capture", label: tk("File types & capture"), icon: "filter", group: true },
     { id: "categories", label: tk("Categories"), icon: "all" },
     { id: "browser", label: tk("Browser integration"), icon: "browser" },
@@ -123,9 +125,9 @@ type Page = { id: string; label: string; icon: IconName; parts: string[] };
 const PAGES: Page[] = (
   [
     { id: "general", label: tk("General"), icon: "settings", parts: ["general", "sounds", "about"] },
-    { id: "downloads", label: tk("Downloads"), icon: "download", parts: ["downloads", "capture", "categories"] },
+    { id: "downloads", label: tk("Downloads"), icon: "download", parts: ["downloads", "unpack", "capture", "categories"] },
     { id: "browser", label: tk("Browser"), icon: "browser", parts: ["browser", "video"] },
-    { id: "speed", label: tk("Speed and schedule"), icon: "speed-limiter", parts: ["speed", "scheduler"] },
+    { id: "speed", label: tk("Speed and schedule"), icon: "speed-limiter", parts: ["speed", "torrent", "scheduler"] },
     { id: "appearance", label: tk("Appearance"), icon: "sun", parts: ["appearance", "shortcuts"] },
     { id: "advanced", label: tk("Advanced"), icon: "options", parts: ["advanced", "connection", "proxy", "security", "models", "automation", "statistics"] },
   ] as Page[]
@@ -487,6 +489,36 @@ function SectionBody({ id, s }: { id: string; s: Settings }) {
       );
     case "speed":
       return <SpeedQueues s={s} />;
+    case "torrent": {
+      const tor = s.torrent ?? { uploadLimit: 0, seed: true, seedRatio: 1, seedMinutes: 0, sequential: false };
+      return (
+        <Group>
+          <Row title={t("Upload limit")} hint={t("Only for torrents; empty = no limit (the global limit still counts)")}>
+            <RateField value={tor.uploadLimit} onCommit={(v) => save({ torrent: { uploadLimit: v } })} label={t("Upload limit")} width={150} />
+          </Row>
+          <Toggle title={t("Keep sharing after it finishes")} hint={t("While Destino is open, others can download from you until the ratio or time below")} value={tor.seed} onChange={(v) => save({ torrent: { seed: v } })} />
+          {tor.seed && (
+            <>
+              <Row title={t("Stop at ratio")} hint={t("Sent ÷ size. 1.0 = gave back as much as you took")}>
+                <Select
+                  label={t("Stop at ratio")}
+                  value={tor.seedRatio}
+                  onChange={(v) => save({ torrent: { seedRatio: v } })}
+                  options={[0.5, 1, 1.5, 2, 3, 0].map((r) => ({ value: r, label: r ? decimal(r.toFixed(1)) : t("No ratio limit") }))}
+                  width={160}
+                />
+              </Row>
+              <Row title={t("Stop after")} hint={t("Minutes sharing; 0 = no time limit")}>
+                <NumberField value={tor.seedMinutes} min={0} max={100_000} suffix="min" label={t("Stop after")} onCommit={(v) => save({ torrent: { seedMinutes: v } })} width={120} />
+              </Row>
+            </>
+          )}
+          <Toggle title={t("New torrents download in order")} hint={t("So a video can be watched while it downloads (it can be a little slower)")} value={tor.sequential} onChange={(v) => save({ torrent: { sequential: v } })} />
+        </Group>
+      );
+    }
+    case "unpack":
+      return <Unpacking s={s} />;
     case "capture":
       return (
         <>
@@ -931,6 +963,58 @@ function Appearance({ s }: { s: Settings }) {
           </Row>
         </Group>
       </div>
+    </>
+  );
+}
+
+/** Destino: unpacking finished archives, and the passwords tried on them. */
+function Unpacking({ s }: { s: Settings }) {
+  const x = s.extract ?? { auto: true, deleteArchives: false, passwordsBlob: "" };
+  const [list, setList] = useState<string[] | null>(null);
+  const [draft, setDraft] = useState("");
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    void api.archivePasswords().then(setList, () => setList([]));
+  }, [x.passwordsBlob]);
+  const store = (next: string[]) => {
+    setList(next);
+    void attempt(api.setArchivePasswords(next), t("Could not save the passwords"));
+  };
+  const add = () => {
+    const p = draft.trim();
+    if (!p || list?.includes(p)) return;
+    store([p, ...(list ?? [])]);
+    setDraft("");
+  };
+  return (
+    <>
+      <Group>
+        <Toggle title={t("Unpack archives when they finish")} hint={t(".zip, .7z and .rar, also in parts (.part1.rar, .7z.001); waits for every part")} value={x.auto} onChange={(v) => save({ extract: { auto: v } })} />
+        <Toggle title={t("Delete the archive after unpacking")} hint={t("Only when everything came out right")} value={x.deleteArchives} onChange={(v) => save({ extract: { deleteArchives: v } })} />
+      </Group>
+      <Group title={t("Saved passwords")}>
+        <Row title={t("New password")} hint={t("Tried in order on protected archives. Kept protected by Windows for your user")}>
+          <TextField value={draft} onChange={setDraft} onEnter={add} label={t("New password")} type={show ? "text" : "password"} />
+          <button type="button" className="btn btn--sm" disabled={!draft.trim()} onClick={add}>
+            {t("Add")}
+          </button>
+        </Row>
+        {!!list?.length && (
+          <div className="dd-pwlist">
+            {list.map((p) => (
+              <div key={p} className="dd-pwlist__item">
+                <span>{show ? p : "•".repeat(Math.min(12, p.length))}</span>
+                <button type="button" className="dd-link" onClick={() => store(list.filter((x) => x !== p))}>
+                  {t("Remove")}
+                </button>
+              </div>
+            ))}
+            <button type="button" className="dd-link" onClick={() => setShow(!show)}>
+              {show ? t("Hide passwords") : t("Show passwords")}
+            </button>
+          </div>
+        )}
+      </Group>
     </>
   );
 }

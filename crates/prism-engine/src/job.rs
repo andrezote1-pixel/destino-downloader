@@ -383,6 +383,38 @@ impl DownloadHandle {
         self.shared.snapshot()
     }
 
+    /// Destino: download in order (to watch while downloading). Returns `false` while the
+    /// transfer hasn't started yet (call again later) or when it can't (streams, unknown size).
+    pub fn set_sequential(&self, on: bool) -> bool {
+        match self.shared.source() {
+            Some(ProgressSource::Segmented { table, .. }) => {
+                if table.sequential() != on {
+                    table.set_sequential(on);
+                }
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// Destino: a player waits for `offset`; in sequential mode a connection goes there next.
+    pub fn focus(&self, offset: u64) {
+        if let Some(ProgressSource::Segmented { table, .. }) = self.shared.source() {
+            table.set_focus(offset);
+        }
+    }
+
+    /// Destino: bytes already on disk from `offset` on, contiguous, and the file holding them
+    /// while the download runs. `None` before the transfer starts.
+    pub fn readable(&self, offset: u64) -> Option<(std::path::PathBuf, u64, Option<u64>)> {
+        let Some(ProgressSource::Segmented { table, .. }) = self.shared.source() else {
+            return None;
+        };
+        let m = self.shared.meta();
+        let path = m.part_path.clone()?;
+        Some((path, table.available_from(offset), m.total))
+    }
+
     /// Lifecycle state.
     pub fn state(&self) -> DownloadState {
         self.shared.meta().state

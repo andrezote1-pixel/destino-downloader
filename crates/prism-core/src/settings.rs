@@ -25,10 +25,64 @@ pub struct Settings {
     pub hugging_face: HuggingFace,
     /// AI agents (MCP) and scripts controlling Prism (#232).
     pub automation: Automation,
+    /// Destino: torrent sharing (upload limit, ratio) and order.
+    pub torrent: TorrentSettings,
+    /// Destino: unpacking finished archives by themselves.
+    pub extract: ExtractSettings,
     pub shortcuts: BTreeMap<String, String>,
     pub onboarding_done: bool,
     /// The app version whose "What's new" the user has seen ("" before 1.1.0).
     pub last_seen_version: String,
+}
+
+/// Destino: what a torrent does with its upload and after it finishes.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct TorrentSettings {
+    /// Upload limit in bytes/s (0 = none).
+    pub upload_limit: u64,
+    /// Keep sharing a finished torrent while the program is open.
+    pub seed: bool,
+    /// Stop sharing once it sent this many times its size (0 = no ratio limit).
+    pub seed_ratio: f64,
+    /// Stop sharing after this many minutes (0 = no time limit).
+    pub seed_minutes: u32,
+    /// New torrents download their pieces in order (to watch while downloading).
+    pub sequential: bool,
+}
+
+impl Default for TorrentSettings {
+    fn default() -> Self {
+        Self {
+            upload_limit: 0,
+            seed: true,
+            seed_ratio: 1.0,
+            seed_minutes: 0,
+            sequential: false,
+        }
+    }
+}
+
+/// Destino: finished .zip, .7z and .rar (volumes included) unpack into their folder.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct ExtractSettings {
+    pub auto: bool,
+    /// Remove the archive (every volume) once everything was extracted.
+    pub delete_archives: bool,
+    /// The saved passwords, protected for this Windows user (DPAPI), hex. Never edited directly:
+    /// see `Core::set_archive_passwords`.
+    pub passwords_blob: String,
+}
+
+impl Default for ExtractSettings {
+    fn default() -> Self {
+        Self {
+            auto: true,
+            delete_archives: false,
+            passwords_blob: String::new(),
+        }
+    }
 }
 
 /// AI agents and scripts controlling Prism (#232): `prism-native-host mcp` (an MCP server) and

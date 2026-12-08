@@ -19,7 +19,9 @@ export type Dialog =
   | { kind: "batch" }
   | { kind: "speedLimit"; ids: string[] }
   | { kind: "refreshUrl"; id: string }
-  | { kind: "redownload"; ids: string[] };
+  | { kind: "redownload"; ids: string[] }
+  /** Destino: the password of an archive that didn't open with the saved ones. */
+  | { kind: "archivePassword"; id: string };
 
 export type MenuEntry =
   | {

@@ -148,6 +148,13 @@ pub struct TorrentPeer {
     pub downloaded: u64,
 }
 
+/// Destino: a torrent file being read while it downloads (see [`TorrentEngine::stream`]).
+pub type TorrentStream = Box<dyn TorrentRead>;
+
+/// Readable and seekable from another task.
+pub trait TorrentRead: tokio::io::AsyncRead + tokio::io::AsyncSeek + Send + Unpin {}
+impl<T: tokio::io::AsyncRead + tokio::io::AsyncSeek + Send + Unpin> TorrentRead for T {}
+
 /// A running BitTorrent session.
 pub struct TorrentEngine {
     session: Arc<Session>,
@@ -436,6 +443,20 @@ impl TorrentEngine {
 
     pub async fn shutdown(&self) {
         self.session.stop().await;
+    }
+
+    /// Destino: one file of the torrent as a stream that can be read while it downloads. The
+    /// pieces under the read position are fetched first, so reading it from the start downloads
+    /// the file in order, and a player can watch it before it's done.
+    pub async fn stream(&self, info_hash: &str, file_index: usize) -> Result<TorrentStream> {
+        let handle = self.handle(info_hash).context("unknown torrent")?;
+        let s = handle.stream(file_index).await?;
+        Ok(Box::new(s))
+    }
+
+    /// Destino: the biggest file of the torrent (the one to watch): its index, size and path.
+    pub fn largest_file(&self, info_hash: &str) -> Option<TorrentFile> {
+        self.meta(info_hash)?.files.into_iter().max_by_key(|f| f.size)
     }
 
     /// Default limits used by tests and as a template for the app.
