@@ -1,0 +1,375 @@
+{
+  "extensionName": {
+    "message": "Destino Downloader"
+  },
+  "extensionDescription": {
+    "message": "Envia downloads, vídeos e links para o gerenciador de downloads Destino Downloader."
+  },
+  "extensionOptions": {
+    "message": "Destino Downloader — Opções da extensão"
+  },
+  "downloadManager": {
+    "message": "Gerenciador de downloads"
+  },
+  "connected": {
+    "message": "Conectado"
+  },
+  "checking": {
+    "message": "Verificando…"
+  },
+  "notConnected": {
+    "message": "Não conectado"
+  },
+  "integrationMissing": {
+    "message": "A integração com o navegador não está instalada"
+  },
+  "prismUnreachable": {
+    "message": "O Destino Downloader não está respondendo"
+  },
+  "repairHint": {
+    "message": "Para corrigir: abra o Destino Downloader › Opções › Integração com o navegador e clique em Reparar."
+  },
+  "startOrRepairHint": {
+    "message": "Abra o Destino Downloader ou vá em Opções › Integração com o navegador › Reparar. Enquanto isso, os downloads ficam no navegador."
+  },
+  "details": {
+    "message": "Detalhes: $value1$",
+    "placeholders": {
+      "value1": {
+        "content": "$1"
+      }
+    }
+  },
+  "startPrism": {
+    "message": "Abrir o Destino Downloader"
+  },
+  "retry": {
+    "message": "Tentar de novo"
+  },
+  "captureDownloads": {
+    "message": "Capturar downloads"
+  },
+  "disabledInSettings": {
+    "message": "Desligado nas opções"
+  },
+  "capturePaused": {
+    "message": "Pausado — o navegador baixa os arquivos sozinho"
+  },
+  "matchingOpenInPrism": {
+    "message": "Os arquivos compatíveis abrem no Destino Downloader"
+  },
+  "pauseCapture": {
+    "message": "Pausar captura"
+  },
+  "mediaOnPage": {
+    "message": "Mídias nesta página"
+  },
+  "download": {
+    "message": "Baixar"
+  },
+  "noMedia": {
+    "message": "Nenhuma mídia encontrada ainda"
+  },
+  "playMediaHint": {
+    "message": "Toque um vídeo ou áudio na página e ele aparece aqui."
+  },
+  "allLinks": {
+    "message": "Todos os links"
+  },
+  "allImages": {
+    "message": "Todas as imagens"
+  },
+  "allVideos": {
+    "message": "Todos os vídeos"
+  },
+  "openPrism": {
+    "message": "Abrir o Destino Downloader"
+  },
+  "options": {
+    "message": "Opções"
+  },
+  "sentToPrism": {
+    "message": "Enviado ao Destino Downloader"
+  },
+  "sentOne": {
+    "message": "1 item enviado ao Destino Downloader"
+  },
+  "sentMany": {
+    "message": "$value1$ itens enviados ao Destino Downloader",
+    "placeholders": {
+      "value1": {
+        "content": "$1"
+      }
+    }
+  },
+  "nothingFound": {
+    "message": "Nada encontrado nesta página"
+  },
+  "somethingWentWrong": {
+    "message": "Algo deu errado"
+  },
+  "extensionRestarting": {
+    "message": "A extensão do Destino Downloader está reiniciando — tente de novo"
+  },
+  "browserIntegration": {
+    "message": "Integração do Destino Downloader com o navegador"
+  },
+  "settingsFollowApp": {
+    "message": "As opções seguem o programa Destino Downloader."
+  },
+  "syncFromPrism": {
+    "message": "Sincronizar com o programa"
+  },
+  "captureHint": {
+    "message": "Envia ao Destino Downloader os downloads do navegador que combinam."
+  },
+  "showVideoButton": {
+    "message": "Mostrar o botão “Baixar” nos vídeos"
+  },
+  "showVideoButtonHint": {
+    "message": "Um botão aparece quando o mouse passa sobre um vídeo."
+  },
+  "smallButton": {
+    "message": "Botão pequeno"
+  },
+  "smallButtonHint": {
+    "message": "Só o emblema redondo, para cobrir menos o vídeo."
+  },
+  "bypassKey": {
+    "message": "Tecla para ignorar"
+  },
+  "bypassKeyHint": {
+    "message": "Segure esta tecla ao clicar num link para deixar o navegador baixar."
+  },
+  "none": {
+    "message": "Nenhuma"
+  },
+  "captureFileTypes": {
+    "message": "Tipos de arquivo a capturar"
+  },
+  "captureFileTypesHint": {
+    "message": "Extensões separadas por espaço. Curingas são aceitos (ex.: $value1$).",
+    "placeholders": {
+      "value1": {
+        "content": "$1"
+      }
+    }
+  },
+  "captureMimeTypes": {
+    "message": "Tipos MIME a capturar"
+  },
+  "captureMimeTypesHint": {
+    "message": "Um por linha. Itens terminados em $value1$, $value2$ ou $value3$ valem como prefixo.",
+    "placeholders": {
+      "value1": {
+        "content": "$1"
+      },
+      "value2": {
+        "content": "$2"
+      },
+      "value3": {
+        "content": "$3"
+      }
+    }
+  },
+  "minSize": {
+    "message": "Tamanho mínimo (KB)"
+  },
+  "minSizeHint": {
+    "message": "Downloads menores (quando o tamanho é conhecido) ficam no navegador. 0 = sem limite."
+  },
+  "excludeSites": {
+    "message": "Nunca capturar nestes sites"
+  },
+  "excludeSitesHint": {
+    "message": "Um por linha: $value1$, $value2$ ou $value3$.",
+    "placeholders": {
+      "value1": {
+        "content": "$1"
+      },
+      "value2": {
+        "content": "$2"
+      },
+      "value3": {
+        "content": "$3"
+      }
+    }
+  },
+  "videoSites": {
+    "message": "Sites lidos pelo Destino Downloader (escolha de qualidade)"
+  },
+  "videoSitesHint": {
+    "message": "Nestes sites o botão de vídeo pede ao programa os formatos disponíveis."
+  },
+  "resetDefaults": {
+    "message": "Restaurar o padrão"
+  },
+  "save": {
+    "message": "Salvar"
+  },
+  "localOverridesApp": {
+    "message": "As opções seguem o programa$value1$. Salvar aqui substitui essas opções neste navegador.",
+    "placeholders": {
+      "value1": {
+        "content": "$1"
+      }
+    }
+  },
+  "usingLocalSettings": {
+    "message": "Usando opções locais. “Sincronizar com o programa” volta às opções do programa."
+  },
+  "saved": {
+    "message": "Salvo."
+  },
+  "couldNotSave": {
+    "message": "Não foi possível salvar."
+  },
+  "defaultsRestored": {
+    "message": "Padrão restaurado — clique em Salvar para manter."
+  },
+  "askingPrism": {
+    "message": "Consultando o Destino Downloader…"
+  },
+  "settingsSynced": {
+    "message": "Opções sincronizadas com o programa."
+  },
+  "syncFailed": {
+    "message": "Não foi possível falar com o Destino Downloader: $value1$. O programa está aberto?",
+    "placeholders": {
+      "value1": {
+        "content": "$1"
+      }
+    }
+  },
+  "noAnswer": {
+    "message": "sem resposta"
+  },
+  "downloadWithPrism": {
+    "message": "Baixar com o Destino Downloader"
+  },
+  "downloadSelectionWithPrism": {
+    "message": "Baixar os links selecionados com o Destino Downloader"
+  },
+  "downloadAllLinksWithPrism": {
+    "message": "Baixar todos os links com o Destino Downloader"
+  },
+  "downloadAllImagesWithPrism": {
+    "message": "Baixar todas as imagens com o Destino Downloader"
+  },
+  "downloadAllVideosWithPrism": {
+    "message": "Baixar todos os vídeos com o Destino Downloader"
+  },
+  "downloadThisVideo": {
+    "message": "Baixar este vídeo com o Destino Downloader"
+  },
+  "hidePrismForVideo": {
+    "message": "Esconder o Destino Downloader neste vídeo"
+  },
+  "hidePrismUntilReload": {
+    "message": "Esconder o Destino Downloader neste vídeo até recarregar a página"
+  },
+  "findingQualities": {
+    "message": "Buscando as qualidades…"
+  },
+  "bestQuality": {
+    "message": "Melhor qualidade"
+  },
+  "downloadBeforeList": {
+    "message": "Baixar agora, sem esperar a lista"
+  },
+  "detected": {
+    "message": "Detectado"
+  },
+  "overlayRestarting": {
+    "message": "A extensão do Destino Downloader está reiniciando — tente de novo em instantes."
+  },
+  "thisVideo": {
+    "message": "Este vídeo"
+  },
+  "video": {
+    "message": "Vídeo"
+  },
+  "audioOnly": {
+    "message": "Só o áudio"
+  },
+  "audio": {
+    "message": "Áudio"
+  },
+  "stream": {
+    "message": "Transmissão"
+  },
+  "otherStreams": {
+    "message": "Outras transmissões nesta página"
+  },
+  "streamsOnPage": {
+    "message": "Transmissões nesta página"
+  },
+  "noStreams": {
+    "message": "Nenhuma transmissão para baixar ainda — comece a reprodução e tente de novo."
+  },
+  "sending": {
+    "message": "Enviando…"
+  },
+  "prismUnavailable": {
+    "message": "Destino Downloader indisponível"
+  },
+  "failed": {
+    "message": "Falhou"
+  },
+  "couldNotReachPrism": {
+    "message": "Não foi possível falar com o Destino Downloader"
+  },
+  "badgeUnreachable": {
+    "message": "sem resposta"
+  },
+  "badgeMissing": {
+    "message": "integração com o navegador não instalada"
+  },
+  "downloadKept": {
+    "message": "download mantido no navegador ($value1$)",
+    "placeholders": {
+      "value1": {
+        "content": "$1"
+      }
+    }
+  },
+  "videoIntegrationMissing": {
+    "message": "A integração com o navegador não está instalada — abra o Destino Downloader › Opções › Integração com o navegador."
+  },
+  "videoPrismNotRunning": {
+    "message": "O Destino Downloader não está aberto — mostrando as transmissões encontradas nesta página."
+  },
+  "videoProbeTimeout": {
+    "message": "O Destino Downloader demorou para ler esta página — mostrando as transmissões encontradas nela."
+  },
+  "videoCookiesFailed": {
+    "message": "O Destino Downloader não conseguiu ler os cookies do navegador (Opções › Vídeo e transmissões › Cookies do navegador) — mostrando as transmissões encontradas nesta página."
+  },
+  "videoLoginRequired": {
+    "message": "Este vídeo exige login: entre no site neste navegador e tente de novo."
+  },
+  "videoFormatsFailed": {
+    "message": "O Destino Downloader não conseguiu os formatos deste vídeo — mostrando as transmissões encontradas nesta página (algumas podem ser só vídeo ou só áudio)."
+  },
+  "videoSiteExcluded": {
+    "message": "O Destino Downloader está desligado neste site (Nunca capturar nestes sites)."
+  },
+  "videoNoFormats": {
+    "message": "O Destino Downloader não encontrou formatos para baixar nesta página."
+  },
+  "videoDeclined": {
+    "message": "O Destino Downloader recusou o vídeo"
+  },
+  "mediaGone": {
+    "message": "a mídia não existe mais (a página mudou?)"
+  },
+  "clearMedia": {
+    "message": "Limpar"
+  },
+  "clearMediaHint": {
+    "message": "Limpa a lista. As mídias que a página tocar depois aparecem de novo."
+  },
+  "quality": {
+    "message": "Qualidade"
+  }
+}
