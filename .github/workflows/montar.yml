@@ -1,0 +1,36 @@
+# Junta as partes do pacote enviado pelo navegador, coloca o código no repositório e
+# dispara a montagem do instalador (Windows).
+name: Montar projeto
+
+on:
+  push:
+    branches: [main]
+    paths: ["destino-pacote.zip.*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  montar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Juntar e extrair o pacote
+        run: |
+          set -e
+          ls -la destino-pacote.zip.*
+          cat destino-pacote.zip.* > /tmp/destino.zip
+          unzip -q /tmp/destino.zip -d /tmp/x
+          rsync -a --exclude '.github/workflows' /tmp/x/destino/ ./
+          git rm -q destino-pacote.zip.*
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Código do Destino Downloader"
+          git push
+      - name: Montar o instalador
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run windows.yml --ref main -f publicar=true
