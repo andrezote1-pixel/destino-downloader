@@ -1,7 +1,7 @@
 import { t } from '../shared/i18n';
 /** Floating video button + popup media actions. */
 import type { NativeError } from '../shared/correlator';
-import { type ElementSource, type MediaItem, elementMedia, mediaDetail, mediaLabel, visibleMedia } from '../shared/media';
+import { type ElementSource, type MediaItem, companionAudio, elementMedia, mediaDetail, mediaLabel, visibleMedia, wholeFileUrl } from '../shared/media';
 import type { VideoOption, VideoOptionsResult } from '../shared/messages';
 import type { VideoRequest, VideoStream } from '../shared/protocol';
 import { isExcluded, isVideoSite, locksAccount } from '../shared/rules';
@@ -13,7 +13,7 @@ import { getState } from './state';
 
 export function streamOf(m: MediaItem): VideoStream {
   return {
-    url: m.url,
+    url: wholeFileUrl(m.url),
     kind: m.streamKind,
     ...(m.mime ? { mime: m.mime } : {}),
     ...(m.size ? { size: m.size } : {}),
@@ -157,13 +157,22 @@ export async function sendVideo(pageUrl: string, title: string, option: VideoOpt
         type: 'video',
         pageUrl,
         title,
-        streams: option.stream ? [option.stream] : [],
+        streams: option.stream ? [option.stream, ...(await audioFor(option.stream, tab))] : [],
         cookies: option.stream ? await cookieHeaderFor(option.stream.url, incognito) : '',
         userAgent: userAgent(),
         incognito,
       };
   const reply = await native.request(msg, { timeoutMs: actionTimeout() });
   if (reply.accepted === false) throw new Error(t('videoDeclined'));
+}
+
+/** Destino: Instagram's / Facebook's audio track for a video track (sent along, joined by the app). */
+async function audioFor(stream: VideoStream, tab: chrome.tabs.Tab | undefined): Promise<VideoStream[]> {
+  if (tab?.id === undefined) return [];
+  const all = await getTabMedia(tab.id);
+  const video = all.find((m) => wholeFileUrl(m.url) === stream.url);
+  const audio = video && companionAudio(video, all);
+  return audio ? [{ ...streamOf(audio), role: 'audio' }] : [];
 }
 
 /** Popup "Download" on a sniffed media item. */

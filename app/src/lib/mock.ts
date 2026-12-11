@@ -188,6 +188,7 @@ const settings: Settings = {
   // The demo bootstrap version: "What's new" opens with ?sheet=whatsnew, or by itself with ?lastseen=1.0.9 (an update).
   torrent: { uploadLimit: 0, seed: true, seedRatio: 1, seedMinutes: 0, sequential: false },
   extract: { auto: true, deleteArchives: false, passwordsBlob: "" },
+  subtitles: { video: true, lyrics: true, films: true, opensubtitlesKey: "", opensubtitlesUser: "", opensubtitlesPasswordBlob: "" },
   lastSeenVersion: (typeof location === "undefined" ? null : new URLSearchParams(location.search).get("lastseen")) ?? "1.2.11",
   onboardingDone: typeof location === "undefined" || !new URLSearchParams(location.search).has("onboarding"),
 };
@@ -1083,6 +1084,14 @@ const commands: Record<string, (args: Record<string, unknown>) => unknown> = {
   check_links: ({ urls }) =>
     (urls as string[]).map((url, i) => ({ url, online: i % 7 !== 3, size: i % 7 === 3 ? null : (40 + i * 13) * MB, error: i % 7 === 3 ? "O servidor respondeu 404: o arquivo não existe" : null })),
   watch_item: () => "MPC-HC",
+  find_subtitle: ({ id }) => {
+    const it = items[String(id)];
+    if (it) {
+      items[it.id] = { ...it, extra: { ...it.extra, subtitle: { state: "done", kind: "subtitle", files: [it.fileName.replace(/\.[^.]+$/, ".pt-BR.srt")], source: "OpenSubtitles" } } };
+      emit({ type: "itemUpdated", payload: items[it.id] });
+    }
+  },
+  set_opensubtitles_password: () => undefined,
   item_details: ({ id }) => details(id as string),
   grabber_projects: () => grabberProjects,
   next_schedule_runs: () => [["night", "2026-10-15 02:00"]],

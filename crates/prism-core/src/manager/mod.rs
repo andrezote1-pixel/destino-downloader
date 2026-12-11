@@ -13,6 +13,7 @@ mod jobs;
 mod peek;
 mod queues;
 mod destino;
+mod subtitles;
 
 pub(crate) use capture::wildcard;
 pub use capture::{

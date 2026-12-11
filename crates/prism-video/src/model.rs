@@ -245,6 +245,12 @@ pub struct VideoInfo {
     /// `Youtube`, `Vimeo`, … (`extractor` is the lower-case name).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub extractor_key: Option<String>,
+    /// Destino: the language spoken in the video (yt-dlp's `language`), when the site says.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub language: Option<String>,
+    /// Destino: the site's categories (YouTube: `Music`, `Film & Animation`…).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub categories: Vec<String>,
     /// The playlist the video was picked from. yt-dlp gives none for a single video's page, so
     /// whoever knows the playlist fills these in.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -711,6 +717,10 @@ pub(crate) struct RawInfo {
     #[serde(deserialize_with = "lenient_vec")]
     pub creators: Vec<String>,
     #[serde(deserialize_with = "lenient_string")]
+    pub language: Option<String>,
+    #[serde(deserialize_with = "lenient_vec")]
+    pub categories: Vec<String>,
+    #[serde(deserialize_with = "lenient_string")]
     pub playlist_title: Option<String>,
     #[serde(deserialize_with = "lenient_f64")]
     pub playlist_index: Option<f64>,
@@ -1143,6 +1153,8 @@ impl RawInfo {
             track: self.track,
             creator,
             extractor_key,
+            language: self.language,
+            categories: self.categories,
             playlist_title: self.playlist_title,
             playlist_index: to_u32(self.playlist_index).filter(|i| *i > 0),
             last_playlist_index: None,

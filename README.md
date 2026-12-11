@@ -130,6 +130,8 @@ A janela foi pensada para ter só o necessário à vista.
 - **YouTube e centenas de sites:** escolha a qualidade (de 480p a 4K/8K, HDR), o formato (MP4, MKV) ou **só o áudio em MP3**.
 - **Só uma parte do vídeo:** marque o início e o fim e baixe apenas o trecho.
 - **Playlists:** baixa todos os vídeos de uma lista.
+- **Legendas em português:** vídeos do YouTube e de outros sites vêm com a legenda na língua original **e** uma em português do Brasil (a do canal ou a tradução automática do site), dentro do vídeo. **Clipes de música** vêm só com a **letra**, no tempo da música (LRCLIB). **Filmes e séries** baixados por link ou torrent ganham uma legenda `.pt-BR.srt` ao lado, da OpenSubtitles (com a sua chave grátis) ou do Podnapisi — *Opções › Downloads › Legendas em português*.
+- **Instagram e Facebook:** o vídeo vem inteiro e com som (o site manda áudio e vídeo separados; o Destino junta os dois).
 - **Legendas, capítulos e SponsorBlock** (pular trechos de patrocínio), configuráveis em *Opções › Navegador › Vídeo e transmissões*.
 - **Assistir enquanto baixa:** o botão ▷ **Assistir agora** (na linha, no menu ou nos detalhes) abre o vídeo no **VLC, MPC-HC, MPC-BE, PotPlayer ou mpv** — o primeiro que estiver instalado, ou no navegador se não houver nenhum. O download passa a **baixar em ordem**, do começo para o fim, e se você pular para outro ponto do vídeo uma conexão vai buscar aquele trecho na hora. Funciona com downloads comuns e com torrents.
 - **Transmissões HLS e DASH** (`.m3u8`, `.mpd`): o programa junta os pedaços e entrega um arquivo só.

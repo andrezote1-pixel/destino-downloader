@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type MediaItem, addMedia, bestStreams, formatName, instagramTag, qualityName, classifyMedia, elementMedia, elementSources, familyKeyOf, groupStreams, humanSize, isIgnoredMediaUrl, linkedinCommentaryPath, linkedinPostPath, mediaDetail, mediaKey, mediaLabel, postUrl, qualityFromUrl, streamHeight, streamRowCount, totalSize, variantLabel, visibleMedia } from '../src/shared/media';
+import { type MediaItem, addMedia, bestStreams, companionAudio, wholeFileUrl, formatName, instagramTag, qualityName, classifyMedia, elementMedia, elementSources, familyKeyOf, groupStreams, humanSize, isIgnoredMediaUrl, linkedinCommentaryPath, linkedinPostPath, mediaDetail, mediaKey, mediaLabel, postUrl, qualityFromUrl, streamHeight, streamRowCount, totalSize, variantLabel, visibleMedia } from '../src/shared/media';
 
 const LI = 'https://dms.licdn.com/playlist/vid/v2/D5610AQFKo9M0zqY2_g';
 
@@ -306,5 +306,36 @@ describe('Destino: as duas melhores opções', () => {
     expect(bestStreams(list).map((g) => g.primary.key)).toEqual(['d', 'b']);
     expect(qualityName(2160)).toBe('4K');
     expect(formatName(list[0]!)).toBe('MP4');
+  });
+});
+
+describe('Destino: Instagram downloads', () => {
+  const efg = (o: object) => btoa(JSON.stringify(o)).replace(/=+$/, '');
+  const cdn = (name: string, o: object, extra = '') => `https://scontent.cdninstagram.com/o1/v/t16/f2/m86/${name}.mp4?efg=${efg(o)}&_nc_ht=x${extra}`;
+  const item = (url: string, ts: number, frameUrl = 'https://www.instagram.com/reel/abc/'): MediaItem => ({
+    key: url, url, kind: 'video', streamKind: 'direct', name: 'x.mp4', ts, frameUrl,
+  });
+
+  it('downloads the whole file, not the slice the player asked for', () => {
+    const u = cdn('v', { vencode_tag: 'dash_baseline_1_v1' }, '&bytestart=0&byteend=1023');
+    expect(wholeFileUrl(u)).not.toMatch(/bytestart|byteend/);
+    expect(wholeFileUrl(u)).toContain('efg=');
+    expect(wholeFileUrl('https://example.com/a.mp4')).toBe('https://example.com/a.mp4');
+  });
+
+  it('pairs a video track with the audio track of the same video', () => {
+    const video = item(cdn('v', { vencode_tag: 'xpv.720.dash_baseline_1_v1', video_id: 111 }), 10);
+    const otherAudio = item(cdn('a2', { vencode_tag: 'dash_ln_heaac_vbr3_audio', video_id: 222 }), 12);
+    const audio = item(cdn('a1', { vencode_tag: 'dash_ln_heaac_vbr3_audio', video_id: 111 }), 5);
+    expect(companionAudio(video, [video, otherAudio, audio])).toBe(audio);
+    // Only other videos' audio: none.
+    expect(companionAudio(video, [video, otherAudio])).toBeUndefined();
+    // Without ids: the audio closest in time.
+    const v2 = item(cdn('v', { vencode_tag: 'xpv.720.dash_baseline_1_v1' }), 100);
+    const near = item(cdn('a3', { vencode_tag: 'audio' }), 101);
+    const far = item(cdn('a4', { vencode_tag: 'audio' }), 10);
+    expect(companionAudio(v2, [far, v2, near])).toBe(near);
+    // Not Instagram: nothing.
+    expect(companionAudio(item('https://example.com/a.mp4', 1), [near])).toBeUndefined();
   });
 });

@@ -75,6 +75,19 @@ export interface ItemExtra {
   package?: string | null;
   extract?: ExtractState | null;
   seeding?: SeedState | null;
+  /** A song: its lyrics are looked up after it finishes. */
+  music?: { artist?: string | null; track?: string | null; title: string; duration?: number | null } | null;
+  subtitle?: SubtitleState | null;
+  /** Joining the sound the page loaded apart (Instagram, Facebook). */
+  merge?: "running" | "done" | "failed" | null;
+}
+
+export interface SubtitleState {
+  state: "searching" | "done" | "none" | "nokey" | "failed";
+  kind: "lyrics" | "subtitle";
+  files: string[];
+  source?: string | null;
+  error?: string | null;
 }
 
 export interface ExtractState {
@@ -424,6 +437,15 @@ export interface Settings {
     seedMinutes: number;
     /** New torrents download in order. */
     sequential: boolean;
+  };
+  /** Destino: Brazilian Portuguese subtitles and lyrics. */
+  subtitles: {
+    video: boolean;
+    lyrics: boolean;
+    films: boolean;
+    opensubtitlesKey: string;
+    opensubtitlesUser: string;
+    opensubtitlesPasswordBlob: string;
   };
   /** Destino: unpacking finished archives. */
   extract: {

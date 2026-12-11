@@ -1007,7 +1007,9 @@ impl VideoJob {
         let renamed = adopt_name(core, item, &info, &settings, &page_url);
         let item = &renamed;
 
-        let opts = output_options(&spec, item, &settings);
+        let mut opts = output_options(&spec, item, &settings);
+        // Destino: its own language + Brazilian Portuguese; a song only its lyrics, later.
+        super::subtitles::video_subtitles(core, item, &info, &mut opts, &settings);
         // The video got shorter since the part was picked: don't save the whole one under its name.
         if let (Some(s), Some(d)) = (opts.section, info.duration)
             && s.start + prism_video::section::MIN_LENGTH > d

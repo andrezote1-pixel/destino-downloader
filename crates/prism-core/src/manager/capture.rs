@@ -53,6 +53,8 @@ pub struct NewItem {
     pub variant: Option<prism_engine::VariantSelection>,
     /// Destino: the package (links added together) it belongs to.
     pub package: Option<String>,
+    /// Destino: the page's separate audio track for this video (joined after it downloads).
+    pub audio_track: Option<crate::model::AudioTrack>,
 }
 
 pub(crate) struct PendingCapture {
@@ -414,6 +416,7 @@ impl Core {
             pinned: false,
             extra: crate::model::ItemExtra {
                 package: n.package.clone(),
+                audio_track: n.audio_track.clone(),
                 // Settings › Downloads › Torrent: new torrents in order (to watch them early).
                 sequential: kind == ItemKind::Torrent && settings.torrent.sequential,
                 ..Default::default()
@@ -1881,11 +1884,10 @@ impl Core {
                 }
                 // One sniffed stream (HLS/DASH/direct) chosen in the page menu or popup.
                 if let Some(stream) = streams.first() {
-                    let url = stream
-                        .get("url")
-                        .and_then(|v| v.as_str())
-                        .unwrap_or_default()
-                        .to_string();
+                    // Destino: the whole file, not the slice the page's player asked for.
+                    let url = whole_file_url(
+                        stream.get("url").and_then(|v| v.as_str()).unwrap_or_default(),
+                    );
                     let kind = stream
                         .get("kind")
                         .and_then(|v| v.as_str())
@@ -1945,6 +1947,35 @@ impl Core {
                         variant: variant_index.map(prism_engine::VariantSelection::Index),
                         ..Default::default()
                     };
+                    // Destino: Instagram/Facebook load the sound apart; it's joined afterwards.
+                    if let Some(a) = streams
+                        .iter()
+                        .skip(1)
+                        .find(|x| x.get("role").and_then(|r| r.as_str()) == Some("audio"))
+                        && let Some(u) = a.get("url").and_then(|v| v.as_str())
+                    {
+                        let h = header_list(a.get("headers"));
+                        n.audio_track = Some(crate::model::AudioTrack {
+                            url: whole_file_url(u),
+                            referer: h
+                                .iter()
+                                .find(|(k, _)| k.eq_ignore_ascii_case("referer"))
+                                .map(|(_, v)| v.clone())
+                                .or(Some(page_url.clone())),
+                            headers: h
+                                .into_iter()
+                                .filter(|(k, _)| !k.eq_ignore_ascii_case("referer"))
+                                .collect(),
+                            cookies: s("cookies"),
+                            user_agent: s("userAgent"),
+                        });
+                        if n.file_name.is_none()
+                            && let Some(t) = &titled
+                        {
+                            // A video track's own name says nothing ("…_n.mp4"): the page's.
+                            n.file_name = Some(t.clone());
+                        }
+                    }
                     // Same "Download File" dialog / `showCaptureDialog` setting as the formatId
                     // path above, instead of always starting right away.
                     let fallback = titled.filter(|_| direct);
@@ -3158,4 +3189,26 @@ mod file_name_tests {
         assert_eq!(untitled.file_name, "1080p.webm");
         core.shutdown().await;
     }
+}
+
+/// Destino: Instagram's and Facebook's player ask the CDN for slices of a file (`bytestart`,
+/// `byteend`); the download wants the whole file.
+pub(crate) fn whole_file_url(url: &str) -> String {
+    let Ok(mut u) = url::Url::parse(url) else {
+        return url.to_string();
+    };
+    if !u.query_pairs().any(|(k, _)| k == "bytestart" || k == "byteend") {
+        return url.to_string();
+    }
+    let kept: Vec<(String, String)> = u
+        .query_pairs()
+        .filter(|(k, _)| k != "bytestart" && k != "byteend")
+        .map(|(k, v)| (k.into_owned(), v.into_owned()))
+        .collect();
+    if kept.is_empty() {
+        u.set_query(None);
+    } else {
+        u.query_pairs_mut().clear().extend_pairs(kept);
+    }
+    u.to_string()
 }

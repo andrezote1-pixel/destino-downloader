@@ -222,6 +222,9 @@ export const api = {
   stopSeeding: (id: string) => invoke<void>("stop_seeding", { id }),
   /** Opens the download in a video player; returns the player's name or "browser". */
   watchItem: (id: string) => invoke<string>("watch_item", { id }),
+  /** Destino: Brazilian Portuguese subtitle (or a song's lyrics) of a finished download. */
+  findSubtitle: (id: string) => invoke<void>("find_subtitle", { id }),
+  setOpenSubtitlesPassword: (password: string) => invoke<void>("set_opensubtitles_password", { password }),
   cancelBatch: (id: string) => invoke<void>("cancel_batch", { id }),
 
   getVideo: (id: string) => invoke<VideoCapture | null>("get_video", { id }),

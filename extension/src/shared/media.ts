@@ -88,6 +88,58 @@ export function qualityFromUrl(url: string): string | undefined {
 }
 
 /**
+ * Destino: the whole file behind a player's request. Instagram's and Facebook's player ask the CDN
+ * for slices (`bytestart`/`byteend` in the address): downloaded as is, the file is a slice and
+ * won't play.
+ */
+export function wholeFileUrl(url: string): string {
+  try {
+    const u = new URL(url);
+    let changed = false;
+    for (const p of ['bytestart', 'byteend']) {
+      if (u.searchParams.has(p)) {
+        u.searchParams.delete(p);
+        changed = true;
+      }
+    }
+    return changed ? u.toString() : url;
+  } catch {
+    return url;
+  }
+}
+
+/** The `video_id` an Instagram / Facebook CDN file names in `efg` (its audio track names the same). */
+export function instagramVideoId(url: string): string | undefined {
+  try {
+    const efg = new URL(url).searchParams.get('efg');
+    if (!efg) return undefined;
+    const b64 = efg.replace(/-/g, '+').replace(/_/g, '/');
+    const text = atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4));
+    return /"video_id"\s*:\s*"?(\d+)/.exec(text)?.[1];
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Destino: the audio track that goes with an Instagram / Facebook video track (the player loads
+ * them apart; the video alone has no sound). The one naming the same video, else the latest audio
+ * of the same frame.
+ */
+export function companionAudio(video: MediaItem, all: MediaItem[]): MediaItem | undefined {
+  const tag = instagramTag(video.url);
+  if (!tag || tag.audio) return undefined;
+  const audios = all.filter((m) => m !== video && instagramTag(m.url)?.audio);
+  if (!audios.length) return undefined;
+  const id = instagramVideoId(video.url);
+  const same = id ? audios.filter((a) => instagramVideoId(a.url) === id) : [];
+  if (same.length) return same.sort((a, b) => b.ts - a.ts)[0];
+  if (id && audios.some((a) => instagramVideoId(a.url))) return undefined; // they name other videos
+  const frame = audios.filter((a) => a.frameUrl === video.frameUrl);
+  return (frame.length ? frame : audios).sort((a, b) => Math.abs(a.ts - video.ts) - Math.abs(b.ts - video.ts))[0];
+}
+
+/**
  * Instagram / Facebook CDN files carry their encoding in `efg` (base64 JSON): `vencode_tag` says
  * the height (`…C3.720.dash_baseline_1_v1`, `…_1080p…`) or that the file is the audio track.
  */

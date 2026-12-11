@@ -1195,3 +1195,15 @@ fn find_player() -> Option<(&'static str, PathBuf)> {
     }
     None
 }
+
+/// Looks for the Brazilian Portuguese subtitle (or a song's lyrics) of a finished download now.
+#[tauri::command]
+pub async fn find_subtitle(core: State<'_, Core>, id: String) -> CmdResult<()> {
+    core.find_subtitle_now(&id).map_err(err)
+}
+
+/// Saves the OpenSubtitles password (protected for this Windows user; empty forgets it).
+#[tauri::command]
+pub async fn set_opensubtitles_password(core: State<'_, Core>, password: String) -> CmdResult<()> {
+    core.set_opensubtitles_password(&password).map_err(err)
+}

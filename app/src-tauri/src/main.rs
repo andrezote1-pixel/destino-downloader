@@ -319,6 +319,8 @@ fn main() {
             commands::stop_seeding,
             commands::check_links,
             commands::watch_item,
+            commands::find_subtitle,
+            commands::set_opensubtitles_password,
             updates::check_update,
             updates::install_update,
         ])

@@ -15,7 +15,7 @@ import { decimal, formatBytes, formatDate, formatDuration, formatSpeed } from ".
 import { getLocale, t, tk } from "../lib/i18n";
 import { openUrl } from "../lib/links";
 import { fullPath } from "../lib/paths";
-import { afterPhrase, canPause, canWatch, formatPct, phraseOf, progressOf, torrentHealth } from "../lib/present";
+import { afterPhrase, canFindSubtitle, canPause, canWatch, formatPct, phraseOf, progressOf, torrentHealth } from "../lib/present";
 import type { PostAction } from "../lib/types";
 import { useApp } from "../lib/store";
 import { attempt, toast, useUi } from "../lib/ui";
@@ -181,7 +181,8 @@ function ExtraPanel({ id }: { id: string }) {
   const setAction = (v: string) =>
     void attempt(api.setFinishAction([id], v === "none" ? null : ({ type: v } as PostAction)), t("Could not change the download"));
   const watch = canWatch(item);
-  if (done && !archive && !seed && !watch) return null;
+  const subs = canFindSubtitle(item);
+  if (done && !archive && !seed && !watch && !subs) return null;
   return (
     <div className="dd-extra">
       {watch && (
@@ -222,6 +223,17 @@ function ExtraPanel({ id }: { id: string }) {
                 {x.extract?.state === "password" ? t("Enter password") : t("Unpack now")}
               </button>
             )
+          )}
+        </div>
+      )}
+      {subs && (
+        <div className="dd-extra__row">
+          <span className="dd-drawer__label">{x.music ? t("Lyrics") : t("Subtitle")}</span>
+          <span className="ellipsis">{(x.subtitle && afterPhrase({ ...item, extra: { subtitle: x.subtitle } })) ?? t("not looked for yet")}</span>
+          {x.subtitle?.state !== "searching" && (
+            <button type="button" className="dd-link" onClick={() => void attempt(api.findSubtitle(id), t("Could not look for the subtitle"))}>
+              {x.subtitle ? t("Look again") : x.music ? t("Find the lyrics") : t("Find a Portuguese subtitle")}
+            </button>
           )}
         </div>
       )}

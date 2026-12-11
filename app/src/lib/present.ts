@@ -304,6 +304,8 @@ export function phraseOf(item: DownloadItem, progress: Progress | null | undefin
 
 /** Destino: what happens to a finished download now (unpacking, sharing), if anything. */
 export function afterPhrase(item: DownloadItem): string | null {
+  if (item.extra?.merge === "running") return t("joining the sound");
+  if (item.extra?.merge === "failed") return t("no sound: could not join the audio");
   const x = item.extra?.extract;
   if (x) {
     switch (x.state) {
@@ -317,6 +319,22 @@ export function afterPhrase(item: DownloadItem): string | null {
         return t("needs a password to unpack");
       case "failed":
         return t("could not unpack");
+    }
+  }
+  const sub = item.extra?.subtitle;
+  if (sub) {
+    const lyrics = sub.kind === "lyrics";
+    switch (sub.state) {
+      case "searching":
+        return lyrics ? t("looking for the lyrics") : t("looking for a Portuguese subtitle");
+      case "done":
+        return lyrics ? t("with lyrics") : t("Portuguese subtitle downloaded");
+      case "none":
+        return lyrics ? t("lyrics not found") : t("no Portuguese subtitle found");
+      case "nokey":
+        return t("no subtitle found (add the OpenSubtitles key)");
+      case "failed":
+        return lyrics ? t("could not get the lyrics") : t("could not get the subtitle");
     }
   }
   const s = item.extra?.seeding;
@@ -342,6 +360,13 @@ export function finishActionLabel(a: PostAction): string {
     default:
       return "";
   }
+}
+
+/** Destino: a finished download a subtitle (or lyrics) can be looked for. */
+export function canFindSubtitle(item: DownloadItem): boolean {
+  if (item.status !== "completed") return false;
+  if (item.extra?.music) return true;
+  return item.kind === "torrent" || /\.(mkv|mp4|avi|m4v|mov|wmv|ts|m2ts|mpg|mpeg|webm)$/i.test(item.fileName);
 }
 
 /** Destino: whether a file can be watched in a player (video or audio). */

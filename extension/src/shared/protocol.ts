@@ -168,6 +168,8 @@ export interface VideoStream {
   headers?: Record<string, string>;
   /** One `probeStream` variant picked from the quality list, instead of the engine default. */
   variantIndex?: number;
+  /** Destino: the audio track of the stream before it (Instagram/Facebook send them apart). */
+  role?: 'audio';
 }
 
 export interface VideoRequest {

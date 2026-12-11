@@ -4,7 +4,7 @@ import { actions } from "../lib/actions";
 import { api } from "../lib/api";
 import { t } from "../lib/i18n";
 import { GIF_MAX_SECONDS, PRESETS, presetLabel, quickTargets, TARGET_NAMES } from "../lib/media";
-import { canPause, canResume, canWatch, displayName } from "../lib/present";
+import { canFindSubtitle, canPause, canResume, canWatch, displayName } from "../lib/present";
 import type { PostAction } from "../lib/types";
 import { useApp } from "../lib/store";
 import { mediaPath, openTools, quickConvert } from "../lib/tools";
@@ -95,6 +95,15 @@ export function itemMenu(ids: string[]): MenuEntry[] {
   const seeding = one?.extra?.seeding?.active ? one : null;
   const destino: MenuEntry[] = [
     ...(one && canWatch(one) ? [{ label: t("Watch now"), icon: "play" as const, onSelect: () => void actions.watch(one.id) }] : []),
+    ...(one && canFindSubtitle(one)
+      ? [
+          {
+            label: one.extra?.music ? t("Find the lyrics") : t("Find a Portuguese subtitle"),
+            icon: "subtitle" as const,
+            onSelect: () => void attempt(api.findSubtitle(one.id), t("Could not look for the subtitle")),
+          },
+        ]
+      : []),
     ...(archive ? [{ label: t("Unpack now"), icon: "file-archive" as const, disabled: !done, onSelect: () => actions.unpack(archive.id) }] : []),
     ...(seeding ? [{ label: t("Stop sharing"), icon: "upload" as const, onSelect: () => void attempt(api.stopSeeding(seeding.id), t("Could not change the download")) }] : []),
     ...(running.length

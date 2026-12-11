@@ -189,6 +189,57 @@ pub struct ItemExtra {
     /// Torrent sharing after it finished.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub seeding: Option<SeedState>,
+    /// A song (music video or audio): what to look its lyrics up by.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub music: Option<MusicTag>,
+    /// The subtitle (or lyrics) Destino looked for after it finished.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub subtitle: Option<SubtitleState>,
+    /// The audio track the page loaded apart from this video (Instagram, Facebook): downloaded
+    /// and joined into the file once the video is in.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub audio_track: Option<AudioTrack>,
+    /// Joining that audio: `running`, `done`, `failed`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub merge: Option<String>,
+}
+
+/// Destino: an audio track to join into a downloaded video.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+#[serde(default, rename_all = "camelCase")]
+pub struct AudioTrack {
+    pub url: String,
+    pub headers: Vec<(String, String)>,
+    pub referer: Option<String>,
+    pub cookies: Option<String>,
+    pub user_agent: Option<String>,
+}
+
+/// Destino: a song's artist and title, and its length (to pick lyrics timed to this version).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+#[serde(default, rename_all = "camelCase")]
+pub struct MusicTag {
+    pub artist: Option<String>,
+    pub track: Option<String>,
+    /// The video's title, when the site gave no artist and track.
+    pub title: String,
+    pub duration: Option<f64>,
+}
+
+/// Destino: the Brazilian Portuguese subtitle (or the lyrics) of a finished download.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+#[serde(default, rename_all = "camelCase")]
+pub struct SubtitleState {
+    /// `searching`, `done`, `none` (nothing found), `nokey` (only OpenSubtitles had it),
+    /// `failed`.
+    pub state: String,
+    /// `lyrics` or `subtitle`.
+    pub kind: String,
+    /// Files saved (one per video in a torrent).
+    pub files: Vec<PathBuf>,
+    /// Where it came from (`LRCLIB`, `OpenSubtitles`, `Podnapisi`).
+    pub source: Option<String>,
+    pub error: Option<String>,
 }
 
 /// Destino: where unpacking a finished archive stands.

@@ -29,6 +29,8 @@ pub struct Settings {
     pub torrent: TorrentSettings,
     /// Destino: unpacking finished archives by themselves.
     pub extract: ExtractSettings,
+    /// Destino: subtitles in Brazilian Portuguese (videos, music videos, films).
+    pub subtitles: SubtitleSettings,
     pub shortcuts: BTreeMap<String, String>,
     pub onboarding_done: bool,
     /// The app version whose "What's new" the user has seen ("" before 1.1.0).
@@ -64,6 +66,40 @@ impl Default for TorrentSettings {
 }
 
 /// Destino: finished .zip, .7z and .rar (volumes included) unpack into their folder.
+/// Destino: where subtitles come from.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct SubtitleSettings {
+    /// Videos from YouTube and other sites: the subtitle in the video's own language and one in
+    /// Brazilian Portuguese (the site's, or its automatic translation), inside the video.
+    pub video: bool,
+    /// Music videos and songs: only the lyrics (from LRCLIB), timed to the music.
+    pub lyrics: bool,
+    /// Films and episodes downloaded as files (links, torrents): a Brazilian Portuguese subtitle
+    /// from a subtitle site, saved next to the video.
+    pub films: bool,
+    /// OpenSubtitles.com API key (from the user's own account; without it only Podnapisi).
+    pub opensubtitles_key: String,
+    /// OpenSubtitles.com user name (optional: 20 subtitles a day instead of 5).
+    pub opensubtitles_user: String,
+    /// Its password, protected for this Windows user (DPAPI), hex. See
+    /// `Core::set_opensubtitles_password`.
+    pub opensubtitles_password_blob: String,
+}
+
+impl Default for SubtitleSettings {
+    fn default() -> Self {
+        Self {
+            video: true,
+            lyrics: true,
+            films: true,
+            opensubtitles_key: String::new(),
+            opensubtitles_user: String::new(),
+            opensubtitles_password_blob: String::new(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(default, rename_all = "camelCase")]
 pub struct ExtractSettings {

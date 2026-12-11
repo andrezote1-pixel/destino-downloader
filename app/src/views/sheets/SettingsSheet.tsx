@@ -35,6 +35,7 @@ export const SECTIONS: Section[] = (
     { id: "speed", label: tk("Speed & queues"), icon: "speed-limiter" },
     { id: "torrent", label: tk("Torrents"), icon: "torrent" },
     { id: "unpack", label: tk("Unpacking archives"), icon: "file-archive" },
+    { id: "subtitles", label: tk("Subtitles in Portuguese"), icon: "subtitle" },
     { id: "capture", label: tk("File types & capture"), icon: "filter", group: true },
     { id: "categories", label: tk("Categories"), icon: "all" },
     { id: "browser", label: tk("Browser integration"), icon: "browser" },
@@ -125,7 +126,7 @@ type Page = { id: string; label: string; icon: IconName; parts: string[] };
 const PAGES: Page[] = (
   [
     { id: "general", label: tk("General"), icon: "settings", parts: ["general", "sounds", "about"] },
-    { id: "downloads", label: tk("Downloads"), icon: "download", parts: ["downloads", "unpack", "capture", "categories"] },
+    { id: "downloads", label: tk("Downloads"), icon: "download", parts: ["downloads", "subtitles", "unpack", "capture", "categories"] },
     { id: "browser", label: tk("Browser"), icon: "browser", parts: ["browser", "video"] },
     { id: "speed", label: tk("Speed and schedule"), icon: "speed-limiter", parts: ["speed", "torrent", "scheduler"] },
     { id: "appearance", label: tk("Appearance"), icon: "sun", parts: ["appearance", "shortcuts"] },
@@ -519,6 +520,8 @@ function SectionBody({ id, s }: { id: string; s: Settings }) {
     }
     case "unpack":
       return <Unpacking s={s} />;
+    case "subtitles":
+      return <Subtitles s={s} />;
     case "capture":
       return (
         <>
@@ -963,6 +966,54 @@ function Appearance({ s }: { s: Settings }) {
           </Row>
         </Group>
       </div>
+    </>
+  );
+}
+
+/** Destino: subtitles in Brazilian Portuguese and song lyrics. */
+function Subtitles({ s }: { s: Settings }) {
+  const x = s.subtitles ?? { video: true, lyrics: true, films: true, opensubtitlesKey: "", opensubtitlesUser: "", opensubtitlesPasswordBlob: "" };
+  const [password, setPassword] = useState("");
+  const savePassword = (p: string) => void attempt(api.setOpenSubtitlesPassword(p), t("Could not save the password")).then(() => setPassword(""));
+  return (
+    <>
+      <Group>
+        <Toggle title={t("Videos: original language + Portuguese")} hint={t("YouTube and other sites: the subtitle in the video's language and one in Brazilian Portuguese (the channel's, or the site's automatic translation), inside the video")} value={x.video} onChange={(v) => save({ subtitles: { video: v } })} />
+        <Toggle title={t("Music videos and songs: only the lyrics")} hint={t("Lyrics timed to the music, from LRCLIB (free): next to the video as .srt, next to an MP3 as .lrc")} value={x.lyrics} onChange={(v) => save({ subtitles: { lyrics: v } })} />
+        <Toggle title={t("Films and series: Portuguese subtitle")} hint={t("When a video file finishes (link or torrent), a Brazilian Portuguese subtitle is saved next to it as .pt-BR.srt; players load it by themselves")} value={x.films} onChange={(v) => save({ subtitles: { films: v } })} />
+      </Group>
+      <Group title={t("OpenSubtitles (the biggest subtitle site)")}>
+        <Row
+          title={t("API key")}
+          hint={
+            <>
+              {t("Free: create an account, then a key under “API consumers”. Without a key only Podnapisi is searched.")}{" "}
+              <button type="button" className="linkbtn" onClick={() => void openUrl("https://www.opensubtitles.com/en/consumers")}>
+                {t("Get a key")}
+              </button>
+            </>
+          }
+        >
+          <TextField value={x.opensubtitlesKey} onCommit={(v) => save({ subtitles: { opensubtitlesKey: v.trim() } })} type="password" label={t("API key")} mono />
+        </Row>
+        <Row title={t("User (optional)")} hint={t("Without a user: 5 subtitles a day. With your free account: 20.")}>
+          <TextField value={x.opensubtitlesUser} onCommit={(v) => save({ subtitles: { opensubtitlesUser: v.trim() } })} label={t("User (optional)")} />
+        </Row>
+        <Row title={t("Password")} hint={x.opensubtitlesPasswordBlob ? t("Saved, protected by Windows for your user.") : t("Kept protected by Windows for your user.")}>
+          <TextField value={password} onChange={setPassword} onEnter={() => password && savePassword(password)} type="password" label={t("Password")} />
+          {password ? (
+            <button type="button" className="btn btn--sm" onClick={() => savePassword(password)}>
+              {t("Save")}
+            </button>
+          ) : (
+            x.opensubtitlesPasswordBlob && (
+              <button type="button" className="btn btn--sm btn--ghost" onClick={() => savePassword("")}>
+                {t("Forget")}
+              </button>
+            )
+          )}
+        </Row>
+      </Group>
     </>
   );
 }

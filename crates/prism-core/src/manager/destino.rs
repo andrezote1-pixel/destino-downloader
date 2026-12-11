@@ -86,9 +86,62 @@ impl Core {
     /// Called once a download finished well: unpacks it if it's an archive, then runs its
     /// finish action (after unpacking, so the computer doesn't shut down halfway).
     pub(crate) fn after_finished(&self, item: &DownloadItem) {
+        // Instagram/Facebook: the sound came apart; the rest waits for it to be joined.
+        if self.join_audio_later(item) {
+            return;
+        }
+        self.finish_steps(item);
+    }
+
+    fn finish_steps(&self, item: &DownloadItem) {
+        // Lyrics of a song, or the Brazilian Portuguese subtitle of a film (in the background).
+        self.find_subtitles_later(item, false);
         if !self.maybe_extract(item, None, false) {
             self.run_item_action(&item.id);
         }
+    }
+
+    // ----- audio that came apart -----------------------------------------------------------
+
+    /// Downloads the page's separate audio track and joins it into the video (ffmpeg, no
+    /// re-encoding). Returns whether it started.
+    fn join_audio_later(&self, item: &DownloadItem) -> bool {
+        let Some(track) = item.extra.audio_track.clone() else {
+            return false;
+        };
+        if item.extra.merge.as_deref() == Some("done") {
+            return false;
+        }
+        self.with_item(&item.id, |i| i.extra.merge = Some("running".into()));
+        let core = self.clone();
+        let item = item.clone();
+        tokio::spawn(async move {
+            let result = join_audio(&core, &item, &track).await;
+            let state = match &result {
+                Ok(size) => {
+                    tracing::info!(file = %item.path().display(), "audio joined into the video");
+                    let size = *size;
+                    core.with_item(&item.id, |i| {
+                        i.size = Some(size);
+                        i.downloaded = size;
+                    });
+                    "done"
+                }
+                Err(e) => {
+                    tracing::warn!("joining the audio failed: {e:#}");
+                    core.emit(CoreEvent::Notify {
+                        title: "Vídeo sem som".into(),
+                        body: format!("Não foi possível juntar o áudio de {}: {e:#}", item.file_name),
+                    });
+                    "failed"
+                }
+            };
+            core.with_item(&item.id, |i| i.extra.merge = Some(state.into()));
+            if let Some(now) = core.item(&item.id) {
+                core.finish_steps(&now);
+            }
+        });
+        true
     }
 
     // ----- download in order --------------------------------------------------------------
@@ -449,6 +502,65 @@ impl Core {
             .await?;
         Ok(*port)
     }
+}
+
+/// Downloads `track` next to the video and joins both into the video's file. Returns its size.
+async fn join_audio(core: &Core, item: &DownloadItem, track: &crate::model::AudioTrack) -> Result<u64> {
+    use tokio::io::AsyncWriteExt;
+    let video = item.path();
+    if !video.is_file() {
+        bail!("o vídeo não está mais na pasta");
+    }
+    let audio = video.with_extension("audio.part");
+    let joined = video.with_extension(format!(
+        "joined.{}",
+        video.extension().map(|e| e.to_string_lossy().into_owned()).unwrap_or_else(|| "mp4".into())
+    ));
+    // 1. The audio file (small: a few MB).
+    let http = reqwest::Client::builder()
+        .user_agent(track.user_agent.clone().unwrap_or_else(|| crate::DEFAULT_USER_AGENT.into()))
+        .timeout(Duration::from_secs(300))
+        .build()?;
+    let mut req = http.get(&track.url);
+    for (k, v) in &track.headers {
+        req = req.header(k.as_str(), v.as_str());
+    }
+    if let Some(r) = &track.referer {
+        req = req.header("Referer", r.as_str());
+    }
+    if let Some(c) = track.cookies.as_deref().filter(|c| !c.is_empty()) {
+        req = req.header("Cookie", c);
+    }
+    let mut res = req.send().await?.error_for_status().context("o servidor recusou o áudio")?;
+    let mut f = tokio::fs::File::create(&audio).await?;
+    while let Some(chunk) = res.chunk().await? {
+        f.write_all(&chunk).await?;
+    }
+    f.flush().await?;
+    drop(f);
+    // 2. ffmpeg joins them without re-encoding.
+    if core.0.ffmpeg_path.lock().is_none() {
+        core.sync_ffmpeg_path().await;
+    }
+    let ffmpeg = core.0.ffmpeg_path.lock().clone().unwrap_or_else(|| PathBuf::from("ffmpeg"));
+    let mut cmd = tokio::process::Command::new(&ffmpeg);
+    cmd.args(["-hide_banner", "-loglevel", "error", "-y", "-i"])
+        .arg(&video)
+        .arg("-i")
+        .arg(&audio)
+        .args(["-map", "0:v:0", "-map", "1:a:0", "-c", "copy", "-movflags", "+faststart"])
+        .arg(&joined);
+    #[cfg(windows)]
+    cmd.creation_flags(0x0800_0000);
+    let out = cmd.output().await.context("ffmpeg não abriu")?;
+    let _ = tokio::fs::remove_file(&audio).await;
+    if !out.status.success() || !joined.is_file() {
+        let _ = tokio::fs::remove_file(&joined).await;
+        let err = String::from_utf8_lossy(&out.stderr);
+        bail!("ffmpeg: {}", err.lines().last().unwrap_or("falhou"));
+    }
+    tokio::fs::rename(&joined, &video).await?;
+    Ok(tokio::fs::metadata(&video).await?.len())
 }
 
 fn rand_bytes() -> [u8; 16] {
@@ -880,5 +992,79 @@ mod tests {
         // It came from the running download (a connection went there), not after the end.
         assert_ne!(core.item(&id).unwrap().status, Status::Completed);
         core.shutdown().await;
+    }
+
+    fn ffmpeg_ok() -> bool {
+        std::process::Command::new("ffmpeg").arg("-version").output().is_ok_and(|o| o.status.success())
+    }
+
+    fn make(args: &[&str], out: &Path) {
+        let ok = std::process::Command::new("ffmpeg")
+            .args(["-hide_banner", "-loglevel", "error", "-y"])
+            .args(args)
+            .args(["-movflags", "+frag_keyframe+empty_moov"])
+            .arg(out)
+            .status()
+            .unwrap()
+            .success();
+        assert!(ok);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn an_instagram_video_gets_its_sound_joined() {
+        if !ffmpeg_ok() {
+            eprintln!("no ffmpeg here: skipped");
+            return;
+        }
+        let server = prism_testserver::TestServer::start(Default::default()).await.unwrap();
+        let tmp = tempfile::tempdir().unwrap();
+        let src = tmp.path().join("src");
+        std::fs::create_dir_all(&src).unwrap();
+        make(&["-f", "lavfi", "-i", "testsrc=size=320x240:rate=25", "-t", "2", "-c:v", "libx264", "-pix_fmt", "yuv420p"], &src.join("v.mp4"));
+        make(&["-f", "lavfi", "-i", "sine=f=440", "-t", "2", "-c:a", "aac"], &src.join("a.mp4"));
+        server.put_blob("v.mp4", std::fs::read(src.join("v.mp4")).unwrap(), "video/mp4");
+        server.put_blob("a.mp4", std::fs::read(src.join("a.mp4")).unwrap(), "audio/mp4");
+        let core = core_in(tmp.path()).await;
+        let items = core
+            .add_items(
+                vec![super::super::capture::NewItem {
+                    url: server.url("/blob/v.mp4"),
+                    file_name: Some("Reel.mp4".into()),
+                    save_dir: Some(tmp.path().join("dl")),
+                    audio_track: Some(crate::model::AudioTrack { url: server.url("/blob/a.mp4"), ..Default::default() }),
+                    ..Default::default()
+                }],
+                super::super::capture::StartMode::Later,
+            )
+            .unwrap();
+        let id = items[0].id.clone();
+        core.start_items(std::slice::from_ref(&id));
+        let deadline = Instant::now() + Duration::from_secs(30);
+        loop {
+            let m = core.item(&id).and_then(|i| i.extra.merge);
+            if matches!(m.as_deref(), Some("done" | "failed")) {
+                assert_eq!(m.as_deref(), Some("done"));
+                break;
+            }
+            assert!(Instant::now() < deadline, "not joined: {:?}", core.item(&id));
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        let file = core.item(&id).unwrap().path();
+        let probe = std::process::Command::new("ffprobe")
+            .args(["-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0"])
+            .arg(&file)
+            .output()
+            .unwrap();
+        let kinds = String::from_utf8_lossy(&probe.stdout);
+        assert!(kinds.contains("video") && kinds.contains("audio"), "{kinds}");
+        assert!(!file.with_extension("audio.part").exists());
+        core.shutdown().await;
+    }
+
+    #[test]
+    fn the_whole_file_not_a_slice() {
+        let u = "https://scontent.cdninstagram.com/v.mp4?efg=abc&bytestart=0&byteend=999&_nc_ht=x";
+        assert_eq!(super::super::capture::whole_file_url(u), "https://scontent.cdninstagram.com/v.mp4?efg=abc&_nc_ht=x");
+        assert_eq!(super::super::capture::whole_file_url("https://a.com/b.mp4?x=1"), "https://a.com/b.mp4?x=1");
     }
 }
