@@ -95,6 +95,7 @@ A janela foi pensada para ter só o necessário à vista.
 - **Uma pasta para cada download:** tudo vai para a pasta **Downloads** do Windows, numa pasta com o nome do arquivo — `Downloads\Edital SES-TO 2026\Edital SES-TO 2026.pdf`. As partes de um mesmo compactado (`curso.part1.rar`, `curso.part2.rar`) ficam juntas. Dá para desligar em *Opções › Downloads*.
 - **Categorias:** Vídeo, Música, Imagens, Compactados, Programas, Documentos, Jogos, Torrents e Outros, escolhidas pela extensão do arquivo. Dá para criar as suas.
 - **Quando o arquivo já existe:** perguntar, renomear, substituir ou pular.
+- **Selecionar vários:** cada linha tem uma caixinha; marque os downloads que quiser (ou a caixinha do topo, para todos) e a barra de cima vira ações: **Iniciar, Pausar, Abrir, Abrir pasta, Copiar links, Excluir** e **Mais**. Ctrl+clique e Shift+clique também funcionam.
 - **Lixeira:** downloads removidos da lista vão para a lixeira e podem ser restaurados.
 - **Manter na lista:** um cadeado impede que o download seja apagado sem querer.
 - **Arquivo sumido:** se você mover ou apagar um arquivo baixado, a lista avisa.

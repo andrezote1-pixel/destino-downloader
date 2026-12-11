@@ -74,7 +74,7 @@
 /* ---- cada download: uma linha ---- */
 .dd-v11 .row.dd-row {
   inset-inline-start: 0; inset-inline-end: 0; border-radius: 0; border: none; padding: 0 16px;
-  display: grid; grid-template-columns: 44px minmax(0, 1fr) 128px 108px auto; align-items: center; gap: 14px;
+  display: grid; grid-template-columns: 20px 44px minmax(0, 1fr) 128px 108px auto; align-items: center; gap: 14px;
   border-bottom: 1px solid rgb(184 191 197 / 0.06);
   background: transparent; box-shadow: none;
 }
@@ -185,3 +185,15 @@
 .dd-pwlist { display: flex; flex-direction: column; gap: 6px; }
 .dd-pwlist__item { display: flex; align-items: center; gap: 8px; font-family: var(--font-mono, monospace); font-size: 12.5px; padding: 4px 8px; border-radius: 7px; background: color-mix(in srgb, currentColor 5%, transparent); }
 .dd-pwlist__item span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* Destino 1.3.1: caixinhas de seleção e barra de ações */
+.dd-row__check, .dd-tabs__check { display: grid; place-items: center; width: 20px; }
+.dd-row__check .checkbox { opacity: .35; transition: opacity .12s; }
+.dd-row:hover .dd-row__check .checkbox, .dd-row.is-selected .dd-row__check .checkbox, .dd-tabs__check .checkbox { opacity: 1; }
+.dd-tabs__check { align-self: center; margin: 0 6px 0 4px; }
+.dd-selbar { align-items: center; gap: 6px; background: rgb(0 168 107 / 0.08); }
+.dd-selbar__count { font-size: 13px; margin-right: 8px; white-space: nowrap; }
+.dd-selbtn { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 8px; border: 1px solid rgb(184 191 197 / 0.12); background: rgb(255 255 255 / 0.03); color: inherit; font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.dd-selbtn:hover { background: rgb(255 255 255 / 0.08); }
+.dd-selbtn--danger { color: var(--dd-error, #ff6b6b); border-color: rgb(255 107 107 / 0.25); }
+.dd-selbtn--danger:hover { background: rgb(255 107 107 / 0.12); }

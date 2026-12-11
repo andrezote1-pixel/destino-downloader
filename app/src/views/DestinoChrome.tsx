@@ -3,6 +3,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
+import { Checkbox } from "../components/Controls";
 import { openMenuAt } from "../components/MenuHost";
 import { LogoMark } from "../components/LogoMark";
 import { Icon } from "../design/icons";
@@ -17,6 +18,8 @@ import { counts, useApp, useCategoriesShown, type View } from "../lib/store";
 import { openTools, selectedMediaPaths } from "../lib/tools";
 import { attempt, toast, useUi } from "../lib/ui";
 import type { MenuEntry } from "../lib/ui";
+import { itemMenu } from "./itemMenu";
+import { useVisibleIds } from "./useListing";
 import { pickFile, readClipboardText, win } from "../lib/win";
 
 export const APP_NAME = "Destino Downloader";
@@ -332,6 +335,8 @@ const tabOf = (v: View): TabId | null =>
 
 export function StatusTabs() {
   const view = useApp((s) => s.view);
+  const selection = useApp((s) => s.selection);
+  const visible = useVisibleIds();
   const n = useApp(useShallow((s) => {
     const c = counts(s);
     return { all: c.all, downloading: c.downloading, waiting: c.waiting, finished: c.finished, failed: c.failed, trash: c.trash };
@@ -346,8 +351,12 @@ export function StatusTabs() {
     { separator: true },
     ...cats.map((c) => ({ label: displayName(c.name), icon: categoryIcon(c), checked: catFilter === c.id, onSelect: () => useApp.getState().setCatFilter(c.id) })),
   ];
+  if (selection.length) return <SelectionBar ids={selection} visible={visible} />;
   return (
     <div className="dd-tabs" role="tablist" aria-label={t("Show")}>
+      <span className="dd-tabs__check">
+        <Checkbox checked={false} label={t("Select all")} onChange={() => visible.length && useApp.getState().select(visible, visible[0])} />
+      </span>
       {TABS.filter((x) => x.id === "all" || x.id === cur || n[x.id] > 0).map((x) => (
         <button
           key={x.id}
@@ -369,6 +378,87 @@ export function StatusTabs() {
           <Icon name="chevron-down" size={13} />
         </button>
       )}
+    </div>
+  );
+}
+
+/**
+ * Destino: replaces the tabs while downloads are selected — what to do with all of them, in
+ * plain buttons (the rest stays in "More").
+ */
+/** One window per different folder (at most 5, so a big selection doesn't flood the screen). */
+function revealFolders(items: { id: string; saveDir: string }[]) {
+  const seen = new Set<string>();
+  for (const i of items) {
+    if (seen.has(i.saveDir)) continue;
+    seen.add(i.saveDir);
+    actions.reveal(i.id);
+    if (seen.size >= 5) break;
+  }
+}
+
+function SelectionBar({ ids, visible }: { ids: string[]; visible: string[] }) {
+  const items = useApp(useShallow((s) => ids.map((id) => s.items[id]).filter(Boolean)));
+  const progress = useApp((s) => s.progress);
+  const trash = useApp((s) => s.view.kind === "trash");
+  const all = visible.length > 0 && visible.every((id) => ids.includes(id));
+  const statusOf = (id: string, fallback: string) => progress[id]?.status ?? fallback;
+  const resumable = items.filter((i) => canResume(statusOf(i.id, i.status) as never)).map((i) => i.id);
+  const pausable = items.filter((i) => canPause(statusOf(i.id, i.status) as never)).map((i) => i.id);
+  const one = items.length === 1 ? items[0] : null;
+  const clear = () => useApp.getState().select([]);
+  return (
+    <div className="dd-tabs dd-selbar" role="toolbar" aria-label={t("Selected downloads")}>
+      <span className="dd-tabs__check">
+        <Checkbox
+          checked={all}
+          indeterminate={!all}
+          label={all ? t("Select none") : t("Select all")}
+          onChange={() => useApp.getState().select(all ? [] : visible, visible[0] ?? null)}
+        />
+      </span>
+      <b className="dd-selbar__count">{t("{count} selected", { count: ids.length })}</b>
+      {trash ? (
+        <button type="button" className="dd-selbtn" onClick={() => void actions.restore(ids)}>
+          <Icon name="restore" size={15} /> {t("Restore")}
+        </button>
+      ) : (
+        <>
+          {resumable.length > 0 && (
+            <button type="button" className="dd-selbtn" onClick={() => actions.resume(resumable)}>
+              <Icon name="play" size={15} /> {t("Start")}
+            </button>
+          )}
+          {pausable.length > 0 && (
+            <button type="button" className="dd-selbtn" onClick={() => actions.pause(pausable)}>
+              <Icon name="pause" size={15} /> {t("Pause")}
+            </button>
+          )}
+          {one && one.status === "completed" && (
+            <button type="button" className="dd-selbtn" onClick={() => actions.open(one.id)}>
+              <Icon name="open-file" size={15} /> {t("Open")}
+            </button>
+          )}
+          {items.length > 0 && (
+            <button type="button" className="dd-selbtn" onClick={() => revealFolders(items)}>
+              <Icon name="folder-open" size={15} /> {t("Open folder")}
+            </button>
+          )}
+          <button type="button" className="dd-selbtn" onClick={() => void actions.copyLinks(ids)}>
+            <Icon name="link" size={15} /> {t("Copy links")}
+          </button>
+        </>
+      )}
+      <button type="button" className="dd-selbtn dd-selbtn--danger" onClick={() => actions.requestDelete(ids)}>
+        <Icon name="trash" size={15} /> {trash ? t("Delete forever") : t("Delete")}
+      </button>
+      <button type="button" className="dd-selbtn" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, itemMenu(ids))}>
+        {t("More")} <Icon name="chevron-down" size={13} />
+      </button>
+      <span className="spacer" />
+      <button type="button" className="dd-selbtn" onClick={clear} title={t("Clear selection")}>
+        <Icon name="close" size={15} /> {t("Clear selection")}
+      </button>
     </div>
   );
 }

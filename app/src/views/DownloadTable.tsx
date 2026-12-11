@@ -1,5 +1,6 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { Checkbox } from "../components/Controls";
 import { IconButton } from "../components/IconButton";
 import { openMenuAt } from "../components/MenuHost";
 import { FileTile, ProgressBar } from "../components/Visuals";
@@ -187,6 +188,13 @@ export function DownloadTable() {
   );
 }
 
+/** Destino: the row's box adds or removes it from the selection (like Ctrl+click). */
+function toggleSelected(id: string, on: boolean) {
+  const st = useApp.getState();
+  const rest = st.selection.filter((x) => x !== id);
+  st.select(on ? [...rest, id] : rest, id);
+}
+
 interface RowProps {
   id: string;
   index: number;
@@ -261,6 +269,9 @@ const Row = memo(function Row({ id, index, top, selected, fresh, compact, onMous
       onDoubleClick={() => actions.activate(id)}
       onContextMenu={(e) => onContextMenu(e, id)}
     >
+      <span className="dd-row__check" onMouseDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+        <Checkbox checked={selected} label={t("Select {name}", { name: item.fileName })} onChange={(on) => toggleSelected(id, on)} />
+      </span>
       <span className={`dd-row__lead${failed ? " is-err" : ""}${dragOut ? " is-draggable" : ""}`} {...(dragOut ? dragOutProps(id) : {})}>
         {failed ? <Icon name="warning" size={compact ? 18 : 20} /> : <FileTile item={item} size={compact ? 20 : 24} thumbWidth={compact ? 32 : 40} />}
       </span>

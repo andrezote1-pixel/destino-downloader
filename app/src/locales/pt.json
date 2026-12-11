@@ -1486,5 +1486,14 @@
   "Offline": "Fora do ar",
   "Not checked": "Não verificado",
   "Packages": "Pacotes",
-  "Check links": "Verificar links"
+  "Check links": "Verificar links",
+  "Selected downloads": "Downloads selecionados",
+  "{count} selected": {
+    "one": "{count} selecionado",
+    "many": "{count} selecionados",
+    "other": "{count} selecionados"
+  },
+  "Delete forever": "Excluir de vez",
+  "More": "Mais",
+  "Clear selection": "Limpar seleção"
 }
