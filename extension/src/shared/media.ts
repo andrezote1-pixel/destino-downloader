@@ -584,6 +584,19 @@ export function bestStreams(items: MediaItem[]): StreamFamily[] {
   return pool.slice().sort((a, b) => rank(a.primary, b.primary)).slice(0, BEST_COUNT);
 }
 
+/** Destino: "4K · MP4 · 10,4 MB" — qualidade, formato e tamanho, sem o código do arquivo. */
+export function friendlyLabel(m: MediaItem): string {
+  const audio = audioOnly(m);
+  const quality = audio ? t('audio') : qualityName(streamHeight(m)) || (m.quality ?? '') || t('videoWord');
+  const format = formatName(m);
+  return [quality, format, humanSize(m.size).replace('.', ',')].filter(Boolean).join(' · ');
+}
+
+/** Destino: a trilha de áudio do Instagram/Facebook, que o Destino junta sozinho ao vídeo. */
+export function isCompanionAudio(m: MediaItem): boolean {
+  return !!instagramTag(m.url)?.audio;
+}
+
 /** "4K", "Full HD 1080p", "HD 720p", "480p"… (vazio quando não se sabe). */
 export function qualityName(height: number): string {
   if (height >= 2160) return '4K';

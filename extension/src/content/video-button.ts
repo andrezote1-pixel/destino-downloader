@@ -607,7 +607,7 @@ export class VideoButton {
       for (const o of items) {
         const ic = g === 'audio' ? icons.audio(18) : g === 'stream' ? icons.stream(18) : icons.film(18);
         rendered.push(o);
-        html += `<button class="item" role="menuitem"><span class="ic">${ic}</span><span class="tx"><span class="l">${esc(o.label)}</span>${o.detail ? `<span class="d">${esc(o.detail)}</span>` : ''}</span><span class="go">${icons.download(16)}</span></button>`;
+        html += `<button class="item" role="menuitem"><span class="ic">${ic}</span><span class="tx"><span class="l">${esc(o.label)}</span></span><span class="go">${icons.download(16)}</span></button>`;
       }
     }
     this.menu.innerHTML = html;

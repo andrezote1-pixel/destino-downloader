@@ -1,7 +1,7 @@
 import { t } from '../shared/i18n';
 /** Floating video button + popup media actions. */
 import type { NativeError } from '../shared/correlator';
-import { type ElementSource, type MediaItem, companionAudio, elementMedia, mediaDetail, mediaLabel, visibleMedia, wholeFileUrl } from '../shared/media';
+import { type ElementSource, type MediaItem, companionAudio, elementMedia, friendlyLabel, isCompanionAudio, mediaLabel, visibleMedia, wholeFileUrl } from '../shared/media';
 import type { VideoOption, VideoOptionsResult } from '../shared/messages';
 import type { VideoRequest, VideoStream } from '../shared/protocol';
 import { isExcluded, isVideoSite, locksAccount } from '../shared/rules';
@@ -24,7 +24,8 @@ export function streamOf(m: MediaItem): VideoStream {
 
 const rank = (m: MediaItem) => (m.kind === 'hls' || m.kind === 'dash' ? 0 : m.kind === 'video' ? 1 : 2);
 
-const option = (m: MediaItem, group: VideoOption['group']): VideoOption => ({ id: `s:${m.key}`, label: mediaLabel(m), detail: mediaDetail(m), group, stream: streamOf(m) });
+// Destino: só "qualidade · formato · tamanho", sem o código do arquivo embaixo.
+const option = (m: MediaItem, group: VideoOption['group']): VideoOption => ({ id: `s:${m.key}`, label: friendlyLabel(m), group, stream: streamOf(m) });
 
 /** At most this many manifests are read for their qualities per menu, each for at most this long:
  *  the menu waits for them, and a slow or failing one keeps its single entry. */
@@ -123,7 +124,9 @@ export async function videoOptions(
       notice = noticeFor(e as NativeError);
     }
   }
-  const media = tab?.id !== undefined ? visibleMedia(await getTabMedia(tab.id)) : [];
+  const all = tab?.id !== undefined ? visibleMedia(await getTabMedia(tab.id)) : [];
+  // Destino: the Instagram/Facebook sound track goes with the video by itself, not as an option.
+  const media = all.some((m) => !isCompanionAudio(m) && m.kind !== 'audio') ? all.filter((m) => !isCompanionAudio(m)) : all;
   // The hovered video first: on a feed the tab also holds other posts' and autoplaying ads'
   // streams, and the largest of those is rarely the one the user pointed at.
   const own = elementMedia(msg.sources ?? [], media, msg.pageUrl);
