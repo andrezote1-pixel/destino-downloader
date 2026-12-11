@@ -513,12 +513,10 @@ pub(crate) fn apply_window_material(window: &tauri::WebviewWindow, settings: &Se
         // every settings broadcast (one comes after waking from sleep), which turned the Mica
         // light under Prism's dark theme, or dark under the light one (#174).
         let _ = window.set_theme(window_theme(settings.appearance.theme));
-        if settings.appearance.window_material {
-            let dark = mica_dark(settings.appearance.theme, window.theme().ok());
-            let _ = window_vibrancy::apply_mica(window, Some(dark));
-        } else {
-            let _ = window_vibrancy::clear_mica(window);
-        }
+        // Destino: the interface is opaque, so Mica behind it only cost compositing (and kept
+        // the page transparent). It stays off.
+        let _ = (mica_dark, settings.appearance.window_material);
+        let _ = window_vibrancy::clear_mica(window);
     }
     #[cfg(target_os = "macos")]
     {

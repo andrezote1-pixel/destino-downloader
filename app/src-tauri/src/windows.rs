@@ -475,6 +475,8 @@ pub fn toggle_dropzone(app: &AppHandle) -> tauri::Result<bool> {
 /// one; a quick close and reopen keeps the same window.
 #[cfg(not(target_os = "macos"))]
 const RELEASE_HIDDEN_MAIN_AFTER: Duration = Duration::from_secs(60);
+/// Destino: see `release_main_later`.
+const KEEP_HIDDEN_MAIN: bool = true;
 
 /// Set once the user opens the main window, so a newly created one shows itself after its first
 /// paint (see `commands::main_window_starts_visible`).
@@ -748,6 +750,13 @@ pub fn main_is_open(app: &AppHandle) -> bool {
 /// The main window went to the tray, or Prism started there: after a while the hidden window is
 /// closed to free its memory (#11), and `show_main` creates it again. macOS keeps it.
 pub fn release_main_later(app: &AppHandle) {
+    // Destino: the hidden window stays. Building it again took a few seconds every time it came
+    // back from the tray, which felt like the program freezing; hidden, WebView2 suspends it, so
+    // it costs memory but no processor.
+    if KEEP_HIDDEN_MAIN {
+        let _ = app;
+        return;
+    }
     #[cfg(not(target_os = "macos"))]
     {
         let trip = TRAY_TRIP.fetch_add(1, Ordering::SeqCst) + 1;

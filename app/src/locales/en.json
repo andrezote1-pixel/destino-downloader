@@ -98,5 +98,9 @@
   "{count} selected": {
     "one": "{count} selected",
     "other": "{count} selected"
+  },
+  "{count} scheduled for {time}": {
+    "one": "{count} scheduled for {time}",
+    "other": "{count} scheduled for {time}"
   }
 }

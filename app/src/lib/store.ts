@@ -237,7 +237,8 @@ export function applyAppearance(s: Settings) {
   const reduced =
     a.motion === "reduced" || (a.motion === "system" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
   root.classList.toggle("reduce-motion", !!reduced);
-  root.classList.toggle("window-material", a.windowMaterial && nativeMaterial);
+  // Destino: no Mica (opaque window, lighter on the GPU).
+  root.classList.toggle("window-material", false && a.windowMaterial && nativeMaterial);
   // Destino Downloader › Opções › Aparência.
   const clamp = (v: number | undefined, lo: number, hi: number, d: number) => Math.min(hi, Math.max(lo, v ?? d));
   root.style.setProperty("--dd-glass", String(clamp(a.glassIntensity, 0, 100, 70) / 100));

@@ -276,7 +276,10 @@ export function MainToolbar() {
   const anyStopped = useApp((s) => Object.values(s.items).some((i) => !i.trashed && canResume(s.progress[i.id]?.status ?? i.status)));
   const night = useApp(useShallow((s) => {
     const q = s.queues.find((x) => x.schedule.enabled && x.schedule.startTime);
-    return q ? { name: displayName(q.name), time: q.schedule.startTime ?? "", running: q.running } : null;
+    if (!q) return null;
+    // Destino: only when something is waiting for that time (an empty queue said nothing useful).
+    const waiting = Object.values(s.items).filter((i) => !i.trashed && i.queueId === q.id && i.status !== "completed").length;
+    return waiting ? { name: displayName(q.name), time: q.schedule.startTime ?? "", running: q.running, waiting } : null;
   }));
   return (
     <header className="dd-bar" role="toolbar" aria-label={t("Download actions")}>
@@ -292,9 +295,9 @@ export function MainToolbar() {
       <SearchField />
       <span className="spacer" />
       {night && (
-        <button type="button" className="dd-chip" data-tip={t("Downloads in this queue start by themselves at this time")} onClick={ddActions.scheduler}>
+        <button type="button" className="dd-chip" data-tip={t("They start by themselves at this time. Click to change the time.")} onClick={ddActions.scheduler}>
           <Icon name="moon" size={15} />
-          {night.running ? t("{name} running", { name: night.name }) : `${night.name} · ${night.time}`}
+          {night.running ? t("{name} running", { name: night.name }) : t("{count} scheduled for {time}", { count: night.waiting, time: night.time })}
         </button>
       )}
       {anyActive ? (

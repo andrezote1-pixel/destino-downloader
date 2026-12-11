@@ -625,9 +625,6 @@
   "Materials & motion": "Materiais e movimento",
   "Liquid glass": "Vidro líquido",
   "Frosted, translucent sidebar & toolbars": "Barra lateral e barras de ferramentas foscas e translúcidas",
-  "Window material": "Material da janela",
-  "Mica / vibrancy behind the window (restart window)": "Mica / vibrancy atrás da janela (reabra a janela)",
-  "Vibrancy behind the window (restart window)": "Vibrancy atrás da janela (reabra a janela)",
   "Motion": "Movimento",
   "Full": "Completo",
   "Reduced": "Reduzido",
@@ -1389,7 +1386,6 @@
   "Paste a link or open the add window": "Cola o link copiado (ou abre a janela de adicionar)",
   "Add": "Adicionar",
   "More ways to add": "Outras formas de adicionar",
-  "Downloads in this queue start by themselves at this time": "Os downloads desta fila começam sozinhos nesse horário",
   "{name} running": "{name} rodando",
   "Pause all": "Pausar tudo",
   "Resume all": "Continuar tudo",
@@ -1495,5 +1491,11 @@
   },
   "Delete forever": "Excluir de vez",
   "More": "Mais",
-  "Clear selection": "Limpar seleção"
+  "Clear selection": "Limpar seleção",
+  "They start by themselves at this time. Click to change the time.": "Começam sozinhos neste horário. Clique para mudar o horário.",
+  "{count} scheduled for {time}": {
+    "one": "{count} download agendado para {time}",
+    "many": "{count} downloads agendados para {time}",
+    "other": "{count} downloads agendados para {time}"
+  }
 }
