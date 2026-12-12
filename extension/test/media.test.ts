@@ -295,7 +295,7 @@ describe('Destino: as duas melhores opções', () => {
     expect(qualityFromUrl(`https://scontent.cdninstagram.com/o1/v/t16/f2/m86/AQN.mp4?efg=${efg('xpv_progressive.INSTAGRAM.CLIPS.C3.720.dash_baseline_1_v1')}`)).toBe('720p');
     expect(instagramTag(`https://scontent.cdninstagram.com/a.mp4?efg=${efg('dash_ln_heaac_vbr3_audio')}`)?.audio).toBe(true);
   });
-  it('mostra só as duas melhores, sem os áudios soltos', () => {
+  it('mostra só as duas maiores, sem os áudios soltos', () => {
     const list = [
       item({ url: 'https://cdn.x/a.mp4', key: 'a', size: 3_000_000 }),
       item({ url: 'https://cdn.x/b.mp4', key: 'b', size: 10_000_000 }),
@@ -303,7 +303,11 @@ describe('Destino: as duas melhores opções', () => {
       item({ url: 'https://cdn.x/d-1080p.mp4', key: 'd', size: 2_000_000 }),
       item({ url: 'https://cdn.x/e.m4a', key: 'e', size: 50_000_000, kind: 'audio', mime: 'audio/mp4' }),
     ];
-    expect(bestStreams(list).map((g) => g.primary.key)).toEqual(['d', 'b']);
+    // As maiores primeiro: o nome ("1080p") diz menos que o tamanho.
+    expect(bestStreams(list).map((g) => g.primary.key)).toEqual(['b', 'a']);
+    // Uma transmissão (sem tamanho) vem antes dos arquivos.
+    const hls = item({ url: 'https://cdn.x/live/master.m3u8', key: 'h', kind: 'hls', streamKind: 'hls' });
+    expect(bestStreams([...list, hls]).map((g) => g.primary.key)).toEqual(['h', 'b']);
     expect(qualityName(2160)).toBe('4K');
     expect(formatName(list[0]!)).toBe('MP4');
   });

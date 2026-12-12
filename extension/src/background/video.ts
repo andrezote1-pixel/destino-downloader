@@ -1,7 +1,7 @@
 import { t } from '../shared/i18n';
 /** Floating video button + popup media actions. */
 import type { NativeError } from '../shared/correlator';
-import { type ElementSource, type MediaItem, companionAudio, elementMedia, friendlyLabel, isCompanionAudio, mediaLabel, visibleMedia, wholeFileUrl } from '../shared/media';
+import { BEST_COUNT, type ElementSource, type MediaItem, bestMedia, companionAudio, elementMedia, friendlyLabel, isCompanionAudio, mediaLabel, visibleMedia, wholeFileUrl } from '../shared/media';
 import type { VideoOption, VideoOptionsResult } from '../shared/messages';
 import type { VideoRequest, VideoStream } from '../shared/protocol';
 import { isExcluded, isVideoSite, locksAccount } from '../shared/rules';
@@ -118,7 +118,10 @@ export async function videoOptions(
         formatId: f.id,
         ...(f.note ? { detail: f.note } : {}),
       }));
-      if (options.length) return { source: 'probe', pageUrl, ...(reply.title ? { title: reply.title } : {}), options };
+      // Destino: only the two best formats (yt-dlp lists the best first).
+      const videos = options.filter((o) => o.group === 'video');
+      const best = (videos.length ? videos : options).slice(0, BEST_COUNT);
+      if (best.length) return { source: 'probe', pageUrl, ...(reply.title ? { title: reply.title } : {}), options: best };
       notice = t('videoNoFormats');
     } catch (e) {
       notice = noticeFor(e as NativeError);
@@ -129,16 +132,19 @@ export async function videoOptions(
   const media = all.some((m) => !isCompanionAudio(m) && m.kind !== 'audio') ? all.filter((m) => !isCompanionAudio(m)) : all;
   // The hovered video first: on a feed the tab also holds other posts' and autoplaying ads'
   // streams, and the largest of those is rarely the one the user pointed at.
-  const own = elementMedia(msg.sources ?? [], media, msg.pageUrl);
-  const ownKeys = new Set(own.map((m) => m.key));
-  const rest = media.filter((m) => !ownKeys.has(m.key)).sort((a, b) => rank(a) - rank(b) || (b.size ?? 0) - (a.size ?? 0));
+  // Destino: always only the two best (the biggest): the hovered video's when it has them, else
+  // the page's.
+  const ownAll = elementMedia(msg.sources ?? [], media, msg.pageUrl);
+  const own = bestMedia(ownAll);
+  const ownKeys = new Set(ownAll.map((m) => m.key));
+  const rest = own.length >= BEST_COUNT ? [] : bestMedia(media.filter((m) => !ownKeys.has(m.key))).slice(0, BEST_COUNT - own.length);
   const incognito = !!tab?.incognito;
   let budget = EXPAND_MAX;
   const entries = (m: MediaItem, group: VideoOption['group']) =>
     (m.kind === 'hls' || m.kind === 'dash') && !locksAccount(m.url, m.frameUrl, msg.pageUrl, tab?.url) && budget-- > 0
       ? expandStream(m, group, msg.pageUrl, incognito) : Promise.resolve([option(m, group)]);
   const expanded = await Promise.all([...own.map((m) => entries(m, 'element')), ...rest.map((m) => entries(m, 'stream'))]);
-  const options = expanded.flat();
+  const options = expanded.flat().slice(0, BEST_COUNT);
   return { source: 'sniffed', options, ...(notice ? { notice } : {}) };
 }
 

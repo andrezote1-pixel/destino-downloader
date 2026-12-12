@@ -581,7 +581,21 @@ export function bestStreams(items: MediaItem[]): StreamFamily[] {
   const groups = groupStreams(items);
   const videos = groups.filter((g) => !audioOnly(g.primary));
   const pool = videos.length ? videos : groups;
-  return pool.slice().sort((a, b) => rank(a.primary, b.primary)).slice(0, BEST_COUNT);
+  return pool.slice().sort((a, b) => biggestFirst(a.primary, b.primary)).slice(0, BEST_COUNT);
+}
+
+/**
+ * Destino: as maiores primeiro — o tamanho diz mais que o nome (no Instagram o "4K" do código pode
+ * ser um arquivo de 800 KB). Uma transmissão (HLS/DASH) não tem tamanho e já é a melhor que há.
+ */
+export function biggestFirst(a: MediaItem, b: MediaItem): number {
+  const size = (m: MediaItem) => (MANIFEST_KINDS.has(m.kind) ? Number.MAX_SAFE_INTEGER : (m.size ?? 0));
+  return size(b) - size(a) || rank(a, b);
+}
+
+/** Destino: as duas melhores mídias (as maiores), sem áudios soltos quando há vídeo. */
+export function bestMedia(items: MediaItem[]): MediaItem[] {
+  return bestStreams(items).map((g) => g.primary);
 }
 
 /** Destino: "4K · MP4 · 10,4 MB" — qualidade, formato e tamanho, sem o código do arquivo. */
