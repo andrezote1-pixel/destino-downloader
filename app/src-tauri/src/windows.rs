@@ -34,7 +34,7 @@ fn spec(kind: &str) -> Spec {
         min_size: None,
     };
     match kind {
-        "capture" => s(600.0, 440.0, true, false, "Baixar arquivo"),
+        "capture" => s(600.0, 480.0, true, false, "Baixar arquivo"),
         "batch" => s(820.0, 600.0, true, true, "Baixar vários links"),
         "video" => s(680.0, 640.0, true, true, "Baixar vídeo"),
         "complete" => s(500.0, 300.0, true, false, "Download concluído"),
@@ -59,6 +59,7 @@ fn spec(kind: &str) -> Spec {
             ..s(640.0, 600.0, false, true, "Ferramentas")
         },
         "addurl" => s(600.0, 300.0, true, false, "Adicionar link"),
+        "share" => s(440.0, 560.0, true, false, "Mandar para o iPad"),
         "mini" => s(360.0, 220.0, true, false, "Destino Downloader — Mini"),
         "dropzone" => s(
             112.0,

@@ -82,6 +82,23 @@ export interface ItemExtra {
   subtitle?: SubtitleState | null;
   /** Joining the sound the page loaded apart (Instagram, Facebook). */
   merge?: "running" | "done" | "failed" | null;
+  /** The format picked in the download window (converted once downloaded). */
+  convert?: ConvertState | null;
+}
+
+export interface ConvertState {
+  to: string;
+  ipad: boolean;
+  state: "waiting" | "running" | "done" | "failed";
+  error?: string | null;
+  original?: string | null;
+}
+
+export interface ShareLink {
+  url: string;
+  qrSvg: string;
+  fileName: string;
+  size?: number | null;
 }
 
 export interface TagState {
@@ -591,6 +608,7 @@ export type CoreEvent =
   | { type: "playSound"; payload: { kind: string } }
   | { type: "notify"; payload: { title: string; body: string } }
   | { type: "clipboardUrls"; payload: string[] }
+  | { type: "shareBook"; payload: { id: string } }
   | { type: "grabber"; payload: { project_id: string; event: GrabberEvent } }
   | { type: "toolsProgress"; payload: { tool: string; downloaded: number; total?: number | null } }
   | { type: "mediaJob"; payload: import("./media").MediaJob }

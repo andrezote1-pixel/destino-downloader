@@ -4,6 +4,7 @@ import { actions } from "../lib/actions";
 import { api } from "../lib/api";
 import { t } from "../lib/i18n";
 import { GIF_MAX_SECONDS, PRESETS, presetLabel, quickTargets, TARGET_NAMES } from "../lib/media";
+import { convertOptions, isIpadReady } from "../lib/convert";
 import { canFindSubtitle, canPause, canResume, canWatch, displayName } from "../lib/present";
 import type { PostAction } from "../lib/types";
 import { useApp } from "../lib/store";
@@ -93,7 +94,35 @@ export function itemMenu(ids: string[]): MenuEntry[] {
   const inOrder = running.length > 0 && running.every((i) => i.extra?.sequential);
   const archive = one && /\.(zip|7z|rar|001)$/i.test(one.fileName) ? one : null;
   const seeding = one?.extra?.seeding?.active ? one : null;
+  // Destino: "Convert to…" (only the converted file stays) and the iPad's Books app.
+  const doneOne = one && one.status === "completed" && one.kind !== "torrent" ? one : null;
+  const converting = doneOne?.extra?.convert?.state === "running";
+  const convertTo = doneOne ? convertOptions(doneOne.fileName).filter((o) => o.value) : [];
+  const convertEntries: MenuEntry[] =
+    doneOne && convertTo.length
+      ? [
+          {
+            label: t("Convert to"),
+            icon: "convert" as const,
+            disabled: converting,
+            submenu: convertTo.map((o) => ({
+              label: o.label,
+              onSelect: () =>
+                void attempt(
+                  o.value === "ipad" && isIpadReady(doneOne.fileName) ? api.openShare(doneOne.id) : api.convertItem(doneOne.id, o.value === "ipad" ? "epub" : o.value, o.value === "ipad"),
+                  t("Could not convert"),
+                ),
+            })),
+          },
+        ]
+      : [];
+  const ipadEntry: MenuEntry[] =
+    doneOne && isIpadReady(doneOne.fileName)
+      ? [{ label: t("Send to the iPad (Books app)"), icon: "upload" as const, onSelect: () => void attempt(api.openShare(doneOne.id), t("Could not open the window")) }]
+      : [];
   const destino: MenuEntry[] = [
+    ...convertEntries,
+    ...ipadEntry,
     ...(one && canWatch(one) ? [{ label: t("Watch now"), icon: "play" as const, onSelect: () => void actions.watch(one.id) }] : []),
     ...(one && canFindSubtitle(one)
       ? [

@@ -26,6 +26,7 @@ const CompleteWindow = lazy(() => import("./windows/CompleteWindow"));
 const DetailsWindow = lazy(() => import("./windows/DetailsWindow"));
 const MiniWindow = lazy(() => import("./windows/MiniWindow"));
 const DropzoneWindow = lazy(() => import("./windows/DropzoneWindow"));
+const ShareWindow = lazy(() => import("./windows/ShareWindow"));
 
 function View({ route }: { route: Route }) {
   switch (route.name) {
@@ -55,6 +56,8 @@ function View({ route }: { route: Route }) {
       return <MiniWindow />;
     case "dropzone":
       return <DropzoneWindow />;
+    case "share":
+      return <ShareWindow id={route.id} />;
   }
 }
 

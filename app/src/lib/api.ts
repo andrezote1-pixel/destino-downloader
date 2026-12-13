@@ -16,6 +16,7 @@ import type {
   LinkCheck,
   PostAction,
   Queue,
+  ShareLink,
   Settings,
   Statistics,
   SniffedStream,
@@ -77,6 +78,8 @@ export interface CaptureDecision {
   password?: string;
   rememberDir?: boolean;
   conflict?: "rename" | "overwrite";
+  /** Destino: the format it becomes once downloaded. */
+  convert?: { to: string; ipad: boolean };
 }
 
 export interface ItemPatch {
@@ -224,6 +227,9 @@ export const api = {
   watchItem: (id: string) => invoke<string>("watch_item", { id }),
   /** Destino: Brazilian Portuguese subtitle (or a song's lyrics) of a finished download. */
   findSubtitle: (id: string) => invoke<void>("find_subtitle", { id }),
+  convertItem: (id: string, to: string, ipad: boolean) => invoke<void>("convert_item", { id, to, ipad }),
+  shareBook: (id: string) => invoke<ShareLink>("share_book", { id }),
+  openShare: (id: string) => invoke<void>("open_share", { id }),
   setOpenSubtitlesPassword: (password: string) => invoke<void>("set_opensubtitles_password", { password }),
   cancelBatch: (id: string) => invoke<void>("cancel_batch", { id }),
 

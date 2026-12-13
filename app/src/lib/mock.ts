@@ -707,11 +707,12 @@ const commands: Record<string, (args: Record<string, unknown>) => unknown> = {
     const key = String(id);
     if (!captures[key]) {
       const zip = /zip/i.test(key);
-      const url = zip ? "https://drive.example.com/s/7f2a/photos-2026-summer.zip" : "https://cdimage.debian.org/debian-cd/current/amd64/iso-dvd/debian-13.1.0-amd64-DVD-1.iso";
+      const pdf = /pdf/i.test(key);
+      const url = zip ? "https://drive.example.com/s/7f2a/photos-2026-summer.zip" : pdf ? "https://www.gov.br/arquivos/Manual%20de%20Licitacoes%202026.pdf" : "https://cdimage.debian.org/debian-cd/current/amd64/iso-dvd/debian-13.1.0-amd64-DVD-1.iso";
       const c = { ...demoCapture(url), id: key, probing: true, size: null, resumable: null, ...(zip ? { category: "compressed", referer: "https://drive.example.com/s/7f2a", pageUrl: null } : {}) };
       captures[key] = c;
       setTimeout(() => {
-        captures[key] = { ...c, probing: false, size: zip ? demoZipSize : 3.72 * GB, resumable: true };
+        captures[key] = { ...c, probing: false, size: zip ? demoZipSize : pdf ? 4.2 * MB : 3.72 * GB, resumable: true, ...(pdf ? { mime: "application/pdf", category: "documents", saveDir: "C:\\Users\\you\\Downloads" } : {}) };
         emit({ type: "captureUpdated", payload: captures[key] });
       }, 700);
     }
@@ -1092,6 +1093,21 @@ const commands: Record<string, (args: Record<string, unknown>) => unknown> = {
     }
   },
   set_opensubtitles_password: () => undefined,
+  convert_item: ({ id, to }) => {
+    const it = items[String(id)];
+    if (it) {
+      const fileName = it.fileName.replace(/\.[^.]+$/, `.${to}`);
+      items[it.id] = { ...it, fileName, extra: { ...it.extra, convert: { to: String(to), ipad: false, state: "done", original: it.fileName } } };
+      emit({ type: "itemUpdated", payload: items[it.id] });
+    }
+  },
+  share_book: ({ id }) => ({
+    url: "http://192.168.0.12:47811/l/3f9c2a",
+    fileName: items[String(id)]?.fileName ?? "Livro.epub",
+    size: items[String(id)]?.size ?? 1_200_000,
+    qrSvg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 29 29" width="240" height="240"><rect width="29" height="29" fill="#fff"/>${Array.from({ length: 140 }, (_, i) => `<rect x="${(i * 7) % 25 + 2}" y="${Math.floor((i * 7) / 25) % 25 + 2}" width="1" height="1"/>`).join("")}<rect x="2" y="2" width="7" height="7" fill="none" stroke="#000"/><rect x="20" y="2" width="7" height="7" fill="none" stroke="#000"/><rect x="2" y="20" width="7" height="7" fill="none" stroke="#000"/></svg>`,
+  }),
+  open_share: () => undefined,
   item_details: ({ id }) => details(id as string),
   grabber_projects: () => grabberProjects,
   next_schedule_runs: () => [["night", "2026-10-15 02:00"]],

@@ -21,7 +21,7 @@ pub fn extract_urls(text: &str, extensions: &[String]) -> Vec<String> {
             || token.starts_with("ftp://"))
             && url::Url::parse(token).is_ok()
         {
-            if is_youtube_video(token) {
+            if is_youtube_video(token) || is_telegram_post(token) {
                 out.push(token.to_string());
                 if out.len() >= 200 {
                     break;
@@ -72,6 +72,43 @@ pub fn is_youtube_video(link: &str) -> bool {
         },
         _ => false,
     }
+}
+
+/// Destino: a post of a public Telegram channel (`t.me/canal/123`): its video downloads like
+/// a YouTube one.
+pub fn is_telegram_post(link: &str) -> bool {
+    let Ok(u) = url::Url::parse(link) else {
+        return false;
+    };
+    if !matches!(u.scheme(), "http" | "https") {
+        return false;
+    }
+    let host = u.host_str().unwrap_or("").to_ascii_lowercase();
+    if !matches!(host.trim_start_matches("www."), "t.me" | "telegram.me") {
+        return false;
+    }
+    let segs: Vec<&str> = u.path_segments().into_iter().flatten().filter(|s| !s.is_empty()).collect();
+    // t.me/canal/123 and t.me/s/canal/123 (the web preview); not t.me/c/… (private groups).
+    let segs = match segs.as_slice() {
+        ["s", rest @ ..] => rest.to_vec(),
+        other => other.to_vec(),
+    };
+    matches!(segs.as_slice(), [channel, post]
+        if *channel != "c" && *channel != "joinchat" && !channel.starts_with('+')
+            && channel.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+            && !post.is_empty() && post.chars().all(|c| c.is_ascii_digit()))
+}
+
+/// The address yt-dlp knows a Telegram post by: `https://t.me/canal/123` (also for
+/// `t.me/s/canal/123` and `telegram.me/…`).
+pub fn telegram_post_url(link: &str) -> Option<String> {
+    if !is_telegram_post(link) {
+        return None;
+    }
+    let u = url::Url::parse(link).ok()?;
+    let segs: Vec<&str> = u.path_segments()?.filter(|s| !s.is_empty()).collect();
+    let segs = if segs.first() == Some(&"s") { &segs[1..] } else { &segs[..] };
+    Some(format!("https://t.me/{}/{}", segs[0], segs[1]))
 }
 
 /// One entry of the captured extensions: a name (`zip`) or, as in the browser extension, a
@@ -247,6 +284,20 @@ mod tests {
             "youtube.com/watch?v=dQw4w9WgXcQ",
         ] {
             assert!(extract_urls(not_video, &exts).is_empty(), "{not_video}");
+        }
+    }
+
+    /// Destino: a public Telegram post opens the video window too.
+    #[test]
+    fn a_copied_telegram_post_link_is_taken() {
+        let exts = vec!["zip".to_string()];
+        for link in ["https://t.me/canalpublico/1234", "https://t.me/s/canalpublico/1234", "https://telegram.me/canal_2/9?single"] {
+            assert_eq!(extract_urls(link, &exts), vec![link], "{link}");
+        }
+        assert_eq!(telegram_post_url("https://t.me/s/canalpublico/1234").as_deref(), Some("https://t.me/canalpublico/1234"));
+        assert_eq!(telegram_post_url("https://telegram.me/canal_2/9?single").as_deref(), Some("https://t.me/canal_2/9"));
+        for not_post in ["https://t.me/canalpublico", "https://t.me/c/123456/789", "https://t.me/+AbCdEf", "https://t.me/joinchat/abc", "https://t.me/canal/abc"] {
+            assert!(extract_urls(not_post, &exts).is_empty(), "{not_post}");
         }
     }
 

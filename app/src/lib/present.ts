@@ -304,6 +304,10 @@ export function phraseOf(item: DownloadItem, progress: Progress | null | undefin
 
 /** Destino: what happens to a finished download now (unpacking, sharing), if anything. */
 export function afterPhrase(item: DownloadItem): string | null {
+  const cv = item.extra?.convert;
+  if (cv?.state === "waiting" && item.status === "completed") return t("waiting to convert");
+  if (cv?.state === "running") return t("converting to {format}", { format: shortFormat(cv.to) });
+  if (cv?.state === "failed") return t("could not convert: {error}", { error: cv.error ?? "" });
   if (item.extra?.merge === "running") return t("joining the sound");
   if (item.extra?.merge === "failed") return t("no sound: could not join the audio");
   const x = item.extra?.extract;
@@ -343,7 +347,7 @@ export function afterPhrase(item: DownloadItem): string | null {
   if (tags?.state === "done") return tags.album ? t("cover and details · {album}", { album: [tags.album, tags.year].filter(Boolean).join(", ") }) : t("cover and details");
   const s = item.extra?.seeding;
   if (s?.active) return t("sharing · ↑ {speed} · ratio {ratio}", { speed: formatSpeed(s.uploadSpeed), ratio: decimal(s.ratio.toFixed(2)) });
-  return null;
+  return convertedPhrase(item);
 }
 
 /** Destino: the label of a finish action ("then shuts down"). */
@@ -383,4 +387,17 @@ export function canWatch(item: DownloadItem): boolean {
   if (item.kind === "video" || item.kind === "hls" || item.kind === "dash") return item.status === "completed";
   if (item.kind === "torrent") return item.status !== "failed";
   return isPlayable(item.fileName) && item.status !== "failed";
+}
+
+/** "Word", "PDF", "EPUB"… for the list's short phrases. */
+function shortFormat(to: string): string {
+  return ({ docx: "Word", pdf: "PDF", epub: "EPUB", txt: "TXT", odt: "ODT", xlsx: "Excel", xls: "Excel", csv: "CSV", ods: "ODS", pptx: "PowerPoint" } as Record<string, string>)[to] ?? to.toUpperCase();
+}
+
+/** A converted download: "converted from PDF". */
+export function convertedPhrase(item: DownloadItem): string | null {
+  const cv = item.extra?.convert;
+  if (cv?.state !== "done" || !cv.original) return null;
+  const from = /\.([^.]+)$/.exec(cv.original)?.[1]?.toUpperCase() ?? "";
+  return from ? t("converted from {format}", { format: from }) : null;
 }

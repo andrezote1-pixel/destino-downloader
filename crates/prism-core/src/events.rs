@@ -167,6 +167,10 @@ pub enum CoreEvent {
         source: String,
     },
     ClipboardUrls(Vec<String>),
+    /// Destino: a book is ready for the iPad (the window with the QR code opens).
+    ShareBook {
+        id: String,
+    },
     Grabber {
         project_id: String,
         event: crate::grabber::GrabberEvent,

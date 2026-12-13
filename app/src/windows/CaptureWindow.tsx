@@ -9,6 +9,7 @@ import { ZipContents } from "../components/ZipContents";
 import { Icon } from "../design/icons";
 import { actions } from "../lib/actions";
 import { api, onCoreEvent } from "../lib/api";
+import { choiceOf, convertedName, convertOptions } from "../lib/convert";
 import { formatBytes, hostOf } from "../lib/format";
 import { t } from "../lib/i18n";
 import { folderFor, fullPath, ownFolderName } from "../lib/paths";
@@ -39,6 +40,8 @@ export default function CaptureWindow({ id }: { id: string }) {
   // Destino Downloader: marcado por padrão (Downloads\nome-do-arquivo\).
   const [ownFolder, setOwnFolder] = useState(() => useApp.getState().settings?.downloads.folderPerFile ?? false);
   const [more, setMore] = useState(true);
+  // Destino: the format it becomes once downloaded (only that file stays).
+  const [convertTo, setConvertTo] = useState("");
   const [free, setFree] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const touched = useRef({ name: false, dir: false, category: false });
@@ -91,6 +94,7 @@ export default function CaptureWindow({ id }: { id: string }) {
         password: pass || undefined,
         rememberDir: remember && !ownFolder,
         conflict: cap.exists ? conflict : undefined,
+        convert: convertOpts.some((o) => o.value === convertTo) ? choiceOf(convertTo) : undefined,
       }),
       t("Could not add the download"),
     );
@@ -112,6 +116,8 @@ export default function CaptureWindow({ id }: { id: string }) {
     );
 
   const lowSpace = cap?.size != null && free != null && free < cap.size;
+  const fileName = name.trim() || cap?.fileName || "";
+  const convertOpts = convertOptions(fileName);
 
   return (
     <WindowFrame kind="capture" title={t("Download file")} icon={<LogoMark size={18} glass="indigo" />} onClose={cancel} className="capture">
@@ -267,6 +273,23 @@ export default function CaptureWindow({ id }: { id: string }) {
             </div>
           )}
         </div>
+
+        {convertOpts.length > 0 && (
+          <div className="field convert-row">
+            <span className="field__label">{t("Convert to")}</span>
+            <div className="withbtn">
+              <Select label={t("Convert to")} value={convertOpts.some((o) => o.value === convertTo) ? convertTo : ""} onChange={setConvertTo} options={convertOpts} />
+            </div>
+            {convertTo && convertOpts.some((o) => o.value === convertTo) && (
+              <span className="convert-row__hint">
+                <Icon name="info" size={12} />{" "}
+                {convertTo === "ipad"
+                  ? t("Only {name} stays; then a QR code opens it in the iPad's Books app", { name: convertedName(fileName, convertTo) })
+                  : t("Only {name} stays in the folder", { name: convertedName(fileName, convertTo) })}
+              </span>
+            )}
+          </div>
+        )}
 
         <div className="checks">
           <span className="checks__group">

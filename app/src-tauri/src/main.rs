@@ -319,6 +319,9 @@ fn main() {
             commands::stop_seeding,
             commands::check_links,
             commands::watch_item,
+            commands::convert_item,
+            commands::share_book,
+            commands::open_share,
             commands::find_subtitle,
             commands::set_opensubtitles_password,
             updates::check_update,
@@ -903,6 +906,11 @@ fn side_effects(
             }
         }
         CoreEvent::ShowMain => windows::show_main(app),
+        CoreEvent::ShareBook { id } => {
+            if let Err(e) = windows::open(app, "share", Some(id)) {
+                tracing::error!("could not open the iPad window: {e}");
+            }
+        }
         CoreEvent::ExitRequested => {
             let app = app.clone();
             tauri::async_runtime::spawn(async move { quit(&app).await });

@@ -1207,3 +1207,22 @@ pub async fn find_subtitle(core: State<'_, Core>, id: String) -> CmdResult<()> {
 pub async fn set_opensubtitles_password(core: State<'_, Core>, password: String) -> CmdResult<()> {
     core.set_opensubtitles_password(&password).map_err(err)
 }
+
+/// Converts a finished download into `to` (only the converted file stays); `ipad` opens the
+/// QR code for the iPad afterwards.
+#[tauri::command]
+pub async fn convert_item(core: State<'_, Core>, id: String, to: String, ipad: bool) -> CmdResult<()> {
+    core.convert_item(&id, &to, ipad).map_err(err)
+}
+
+/// The link and QR code the iPad opens (same Wi-Fi) to put the file in the Books app.
+#[tauri::command]
+pub async fn share_book(core: State<'_, Core>, id: String) -> CmdResult<prism_core::manager::ShareLink> {
+    core.share_book(&id).await.map_err(err)
+}
+
+/// Opens the "Send to the iPad" window for a finished download.
+#[tauri::command]
+pub async fn open_share(app: AppHandle, id: String) -> CmdResult<()> {
+    crate::windows::open(&app, "share", Some(&id)).map_err(err)
+}

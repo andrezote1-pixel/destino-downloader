@@ -93,7 +93,11 @@ impl Core {
         self.finish_steps(item);
     }
 
-    fn finish_steps(&self, item: &DownloadItem) {
+    pub(crate) fn finish_steps(&self, item: &DownloadItem) {
+        // The format picked in the download window: the rest waits for the converted file.
+        if self.convert_later(item) {
+            return;
+        }
         // Lyrics of a song, or the Brazilian Portuguese subtitle of a film (in the background).
         self.find_subtitles_later(item, false);
         if !self.maybe_extract(item, None, false) {

@@ -13,6 +13,7 @@ mod jobs;
 mod peek;
 mod queues;
 mod destino;
+mod convert;
 mod subtitles;
 mod music;
 
@@ -25,6 +26,7 @@ pub use jobs::ItemDetails;
 pub(crate) use jobs::{engine_config, http_preference, proxy_for};
 pub use peek::{PeekProblem, ZipFile};
 pub use destino::LinkCheck;
+pub use convert::ShareLink;
 
 use crate::categories;
 use crate::db::Db;
@@ -145,6 +147,7 @@ pub(crate) struct Inner {
     pub media: crate::media::MediaJobs,
     /// Destino: seeding, watch links, unpacking.
     pub destino: destino::DestinoState,
+    pub(crate) share: convert::ShareState,
 }
 
 /// Cheap, cloneable handle to the application core.
@@ -278,6 +281,7 @@ impl Core {
             ext_install_type: Mutex::new(ext_install_type),
             media: Default::default(),
             destino: Default::default(),
+            share: Default::default(),
         }));
         core.apply_runtime_settings();
         core.spawn_background(outcome_rx);

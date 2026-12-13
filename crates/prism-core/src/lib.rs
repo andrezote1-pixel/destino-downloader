@@ -9,6 +9,7 @@ pub mod antivirus;
 pub mod archive;
 pub mod categories;
 pub mod clipboard;
+pub mod convert;
 pub mod db;
 pub mod events;
 pub mod grabber;

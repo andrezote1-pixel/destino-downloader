@@ -55,6 +55,8 @@ pub struct NewItem {
     pub package: Option<String>,
     /// Destino: the page's separate audio track for this video (joined after it downloads).
     pub audio_track: Option<crate::model::AudioTrack>,
+    /// Destino: convert once downloaded (the format picked in the download window).
+    pub convert: Option<crate::model::ConvertState>,
 }
 
 pub(crate) struct PendingCapture {
@@ -90,6 +92,8 @@ pub struct CaptureDecision {
     pub remember_dir: bool,
     /// Resolution when the file already exists.
     pub conflict: Option<ConflictAction>,
+    /// Destino: the format to convert it into once downloaded.
+    pub convert: Option<crate::model::ConvertChoice>,
 }
 
 #[derive(Debug, Clone, Deserialize, Default)]
@@ -417,6 +421,7 @@ impl Core {
             extra: crate::model::ItemExtra {
                 package: n.package.clone(),
                 audio_track: n.audio_track.clone(),
+                convert: n.convert.clone(),
                 // Settings › Downloads › Torrent: new torrents in order (to watch them early).
                 sequential: kind == ItemKind::Torrent && settings.torrent.sequential,
                 ..Default::default()
@@ -502,6 +507,9 @@ impl Core {
         }
         // A typed or copied link to a video page (YouTube, Vimeo, ...) gets the quality
         // picker instead of the plain file dialog, like IDM's video panel.
+        if let Some(post) = crate::clipboard::telegram_post_url(&n.url) {
+            n.url = post;
+        }
         if source != CaptureSource::Browser && is_video_page(&n.url) {
             let v = self.open_video(n.url.clone(), None, Vec::new(), None);
             return CaptureInfo {
@@ -779,6 +787,7 @@ impl Core {
             n.password = d.password;
         }
         n.conflict = d.conflict.or(Some(ConflictAction::Rename));
+        n.convert = d.convert.and_then(|c| c.into_state());
         let mut items = self.add_items(vec![n], d.mode)?;
         let item = items.pop().ok_or_else(|| anyhow!("nothing added"))?;
         if let Some(final_url) = info.final_url {
@@ -2280,6 +2289,9 @@ pub(crate) fn is_video_page(url: &str) -> bool {
         ItemKind::Hls | ItemKind::Dash | ItemKind::Torrent
     ) || crate::categories::extension_of(u.path())
         .is_some_and(|e| e.len() <= 4 && e != "html" && e != "php");
+    if !direct && crate::clipboard::is_telegram_post(url) {
+        return true;
+    }
     !direct
         && VIDEO_SITES
             .iter()

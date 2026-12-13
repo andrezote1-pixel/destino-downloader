@@ -205,6 +205,44 @@ pub struct ItemExtra {
     /// A song's cover and details from a music catalogue.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tags: Option<TagState>,
+    /// The format picked in the download window: converted once downloaded, keeping only the
+    /// converted file.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub convert: Option<ConvertState>,
+}
+
+/// Destino: converting a download (PDF → Word, a book for the iPad…).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+#[serde(default, rename_all = "camelCase")]
+pub struct ConvertState {
+    /// The extension it becomes: `docx`, `pdf`, `epub`, `xlsx`, `csv`…
+    pub to: String,
+    /// Hand it to the iPad afterwards (QR code → the Books app).
+    pub ipad: bool,
+    /// `waiting` (to be downloaded), `running`, `done`, `failed`.
+    pub state: String,
+    pub error: Option<String>,
+    /// The name it was downloaded under.
+    pub original: Option<String>,
+}
+
+/// Destino: what the download window asks to convert into.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+#[serde(default, rename_all = "camelCase")]
+pub struct ConvertChoice {
+    pub to: String,
+    pub ipad: bool,
+}
+
+impl ConvertChoice {
+    pub fn into_state(self) -> Option<ConvertState> {
+        (!self.to.trim().is_empty()).then(|| ConvertState {
+            to: self.to.trim().trim_start_matches('.').to_ascii_lowercase(),
+            ipad: self.ipad,
+            state: "waiting".into(),
+            ..Default::default()
+        })
+    }
 }
 
 /// Destino: an audio track to join into a downloaded video.

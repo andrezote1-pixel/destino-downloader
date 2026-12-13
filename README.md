@@ -164,6 +164,14 @@ A janela foi pensada para ter só o necessário à vista.
 - **Padrões numéricos:** `arquivo[001-120].jpg` vira 120 links.
 - **Captura de site:** percorre as páginas de um site e lista os arquivos encontrados, com filtros por tipo, tamanho e profundidade (*Ferramentas › Captura de site*).
 - **Área de transferência:** quando você copia um link de download, o programa oferece baixar (pode ser desligado). No YouTube, basta clicar com o botão direito num vídeo e escolher **Copiar endereço do link**: o Destino abre na hora a janela para baixar, com as qualidades.
+- **Converter na hora de baixar:** na janela de download aparece **Converter para**. Escolha e, ao terminar, fica **só o arquivo final** na pasta:
+  - **PDF → Word** (editável), **Word → PDF**, texto puro;
+  - **planilhas:** Excel ↔ CSV ↔ ODS ↔ XLS, e planilha → PDF;
+  - **PowerPoint → PDF**;
+  - **livros:** PDF, Word ou texto viram **EPUB** (Kindle, Kobo…).
+  Usa o Word, o Excel e o PowerPoint do próprio computador; os livros usam o pandoc, baixado sozinho na primeira vez. Também dá para converter depois: clique direito › **Converter para**.
+- **Livro direto no iPad:** escolha **Livro para o iPad (app Livros)**. Ao terminar, abre um QR code: aponte a câmera do iPad (no mesmo Wi-Fi), toque no botão e em **Abrir em Livros**, e o livro fica salvo no app. Também funciona para EPUB e PDF já baixados (clique direito › **Mandar para o iPad**).
+- **Telegram:** copie o link de um post de canal público (`t.me/canal/123`) e o Destino abre a janela para baixar o vídeo.
 - **Tudo na pasta Downloads:** todo download vai direto para a pasta Downloads, sem subpastas (dá para ligar "uma pasta para cada download" nas Configurações). O som de "download concluído" vem desligado.
 - **Arrastar e soltar:** solte links ou arquivos `.torrent` em qualquer lugar da janela.
 
