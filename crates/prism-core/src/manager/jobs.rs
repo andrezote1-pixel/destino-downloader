@@ -1008,8 +1008,6 @@ impl VideoJob {
         let item = &renamed;
 
         let mut opts = output_options(&spec, item, &settings);
-        // Destino: its own language + Brazilian Portuguese; a song only its lyrics, later.
-        super::subtitles::video_subtitles(core, item, &info, &mut opts, &settings);
         // The video got shorter since the part was picked: don't save the whole one under its name.
         if let (Some(s), Some(d)) = (opts.section, info.duration)
             && s.start + prism_video::section::MIN_LENGTH > d
@@ -1022,6 +1020,21 @@ impl VideoJob {
             .and_then(|v| serde_json::from_value(v).ok());
         let choice = pick_choice(&info.choices, stored_choice.as_ref(), &settings)
             .ok_or_else(|| anyhow!("No downloadable format (DRM-protected or unsupported)"))?;
+        // Destino: subtitles in its own language + Brazilian Portuguese; a song gets its cover,
+        // details and (when asked for) lyrics after it finishes.
+        let want_lyrics = spec
+            .pointer("/options/lyrics")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(settings.subtitles.lyrics_default);
+        super::subtitles::video_subtitles(
+            core,
+            item,
+            &info,
+            &mut opts,
+            &settings,
+            choice.kind == ChoiceKind::Audio,
+            want_lyrics,
+        );
 
         let plan = if settings.video.accelerate {
             video.plan(&info, &choice, &opts, &ctx)

@@ -14,6 +14,7 @@ mod peek;
 mod queues;
 mod destino;
 mod subtitles;
+mod music;
 
 pub(crate) use capture::wildcard;
 pub use capture::{

@@ -328,6 +328,7 @@ export function afterPhrase(item: DownloadItem): string | null {
       case "searching":
         return lyrics ? t("looking for the lyrics") : t("looking for a Portuguese subtitle");
       case "done":
+        if (lyrics && item.extra?.tags?.state === "done") return t("cover, details and lyrics");
         return lyrics ? t("with lyrics") : t("Portuguese subtitle downloaded");
       case "none":
         return lyrics ? t("lyrics not found") : t("no Portuguese subtitle found");
@@ -337,6 +338,9 @@ export function afterPhrase(item: DownloadItem): string | null {
         return lyrics ? t("could not get the lyrics") : t("could not get the subtitle");
     }
   }
+  const tags = item.extra?.tags;
+  if (tags?.state === "searching") return t("looking for the cover and details");
+  if (tags?.state === "done") return tags.album ? t("cover and details · {album}", { album: [tags.album, tags.year].filter(Boolean).join(", ") }) : t("cover and details");
   const s = item.extra?.seeding;
   if (s?.active) return t("sharing · ↑ {speed} · ratio {ratio}", { speed: formatSpeed(s.uploadSpeed), ratio: decimal(s.ratio.toFixed(2)) });
   return null;

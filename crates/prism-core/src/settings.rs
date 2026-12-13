@@ -73,8 +73,13 @@ pub struct SubtitleSettings {
     /// Videos from YouTube and other sites: the subtitle in the video's own language and one in
     /// Brazilian Portuguese (the site's, or its automatic translation), inside the video.
     pub video: bool,
-    /// Music videos and songs: only the lyrics (from LRCLIB), timed to the music.
+    /// (Before 1.3.6: lyrics for every song. Now chosen per download; see `lyrics_default`.)
     pub lyrics: bool,
+    /// "Include the lyrics" starts ticked in the video window (and quick downloads get them).
+    pub lyrics_default: bool,
+    /// Songs: the album cover, artist, title, album, year, track and genre from a music
+    /// catalogue (iTunes, Deezer), and the file named "Artist - Title". Not found: untouched.
+    pub music_tags: bool,
     /// Films and episodes downloaded as files (links, torrents): a Brazilian Portuguese subtitle
     /// from a subtitle site, saved next to the video.
     pub films: bool,
@@ -92,6 +97,8 @@ impl Default for SubtitleSettings {
         Self {
             video: true,
             lyrics: true,
+            lyrics_default: false,
+            music_tags: true,
             films: true,
             opensubtitles_key: String::new(),
             opensubtitles_user: String::new(),

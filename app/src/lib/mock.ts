@@ -188,7 +188,7 @@ const settings: Settings = {
   // The demo bootstrap version: "What's new" opens with ?sheet=whatsnew, or by itself with ?lastseen=1.0.9 (an update).
   torrent: { uploadLimit: 0, seed: true, seedRatio: 1, seedMinutes: 0, sequential: false },
   extract: { auto: true, deleteArchives: false, passwordsBlob: "" },
-  subtitles: { video: true, lyrics: true, films: true, opensubtitlesKey: "", opensubtitlesUser: "", opensubtitlesPasswordBlob: "" },
+  subtitles: { video: true, lyrics: true, lyricsDefault: false, musicTags: true, films: true, opensubtitlesKey: "", opensubtitlesUser: "", opensubtitlesPasswordBlob: "" },
   lastSeenVersion: (typeof location === "undefined" ? null : new URLSearchParams(location.search).get("lastseen")) ?? "1.2.11",
   onboardingDone: typeof location === "undefined" || !new URLSearchParams(location.search).has("onboarding"),
 };

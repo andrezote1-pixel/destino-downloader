@@ -495,6 +495,8 @@ export type VideoProbe = VideoInfo | PlaylistInfo;
 
 /** Partial `prism_video::OutputOptions`; missing fields use the video settings. */
 export interface VideoOutputOptions {
+  /** Destino: the song's lyrics (inside an MP3/M4A, .lrc/.srt next to it). */
+  lyrics?: boolean;
   container?: "mp4" | "mkv" | "webm";
   audioFormat?: "mp3" | "m4a" | "opus" | "flac" | "wav";
   embedSubtitles?: boolean;

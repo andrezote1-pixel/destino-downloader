@@ -32,27 +32,37 @@ const UA: &str = concat!(
 
 // ----- videos --------------------------------------------------------------------------------
 
-/// Picks a video's subtitles before it downloads: a song gets none (its lyrics come after);
-/// anything else gets its own language and Brazilian Portuguese.
+/// Picks a video's subtitles before it downloads. A song (music video, or anything downloaded
+/// as audio) gets its cover, details and — when asked for — lyrics after it finishes; a music
+/// video gets no subtitles. Anything else gets its own language and Brazilian Portuguese.
 pub(crate) fn video_subtitles(
     core: &Core,
     item: &DownloadItem,
     info: &VideoInfo,
     opts: &mut OutputOptions,
     settings: &Settings,
+    audio_only: bool,
+    want_lyrics: bool,
 ) {
     let s = &settings.subtitles;
-    if s.lyrics && is_music(info) {
-        opts.sub_langs.clear();
-        opts.embed_subtitles = false;
-        opts.write_subtitles = false;
+    let clip = is_music(info);
+    if clip || audio_only {
         let tag = MusicTag {
             artist: info.artist.clone(),
             track: info.track.clone(),
             title: info.title.clone(),
             duration: info.duration,
+            channel: info.channel.clone().or_else(|| info.uploader.clone()),
+            lyrics: want_lyrics,
+            audio: audio_only,
         };
         core.with_item(&item.id, |i| i.extra.music = Some(tag));
+    }
+    if clip {
+        // A music video: no subtitles (the lyrics, when asked for, come after).
+        opts.sub_langs.clear();
+        opts.embed_subtitles = false;
+        opts.write_subtitles = false;
         return;
     }
     if !s.video {
@@ -130,12 +140,14 @@ impl Core {
             return false;
         }
         if let Some(tag) = item.extra.music.clone() {
-            if !manual && !settings.subtitles.lyrics {
+            // A song: cover and details, and the lyrics when asked for (the menu asks for them).
+            let lyrics = tag.lyrics || manual;
+            if !lyrics && !settings.subtitles.music_tags {
                 return false;
             }
             let core = self.clone();
             let item = item.clone();
-            tokio::spawn(async move { core.lyrics_for(&item, &tag).await });
+            tokio::spawn(async move { core.music_finish(&item, &tag, lyrics).await });
             return true;
         }
         if !manual && !settings.subtitles.films {
@@ -157,44 +169,6 @@ impl Core {
 
     fn set_subtitle(&self, id: &str, st: SubtitleState) {
         self.with_item(id, |i| i.extra.subtitle = Some(st));
-    }
-
-    async fn lyrics_for(&self, item: &DownloadItem, tag: &MusicTag) {
-        self.set_subtitle(&item.id, SubtitleState { state: "searching".into(), kind: "lyrics".into(), ..Default::default() });
-        let path = item.path();
-        let audio = is_audio(&path);
-        let result: Result<Option<PathBuf>> = async {
-            let Some(l) = find_lyrics(tag).await? else { return Ok(None) };
-            let out = if audio {
-                let text = l.synced.clone().or(l.plain.clone()).unwrap_or_default();
-                let p = path.with_extension("lrc");
-                std::fs::write(&p, text)?;
-                p
-            } else {
-                let Some(synced) = l.synced.as_deref() else { return Ok(None) };
-                let srt = lrc_to_srt(synced, tag.duration);
-                if srt.is_empty() {
-                    return Ok(None);
-                }
-                let p = path.with_extension("srt");
-                std::fs::write(&p, with_bom(&srt))?;
-                p
-            };
-            Ok(Some(out))
-        }
-        .await;
-        let st = match result {
-            Ok(Some(p)) => {
-                tracing::info!(file = %p.display(), "lyrics saved");
-                SubtitleState { state: "done".into(), kind: "lyrics".into(), files: vec![p], source: Some("LRCLIB".into()), error: None }
-            }
-            Ok(None) => SubtitleState { state: "none".into(), kind: "lyrics".into(), ..Default::default() },
-            Err(e) => {
-                tracing::info!("lyrics: {e:#}");
-                SubtitleState { state: "failed".into(), kind: "lyrics".into(), error: Some(format!("{e:#}")), ..Default::default() }
-            }
-        };
-        self.set_subtitle(&item.id, st);
     }
 
     async fn film_subtitles(&self, item: &DownloadItem, videos: Vec<PathBuf>, manual: bool) {
@@ -282,13 +256,6 @@ fn with_query(base: &str, q: &[(&str, String)]) -> Result<url::Url> {
 
 fn client() -> Result<reqwest::Client> {
     Ok(reqwest::Client::builder().user_agent(UA).timeout(Duration::from_secs(25)).build()?)
-}
-
-fn is_audio(p: &Path) -> bool {
-    matches!(
-        p.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).as_deref(),
-        Some("mp3" | "m4a" | "opus" | "ogg" | "flac" | "wav" | "aac")
-    )
 }
 
 fn is_video(p: &Path) -> bool {

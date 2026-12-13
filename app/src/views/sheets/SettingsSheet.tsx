@@ -972,14 +972,15 @@ function Appearance({ s }: { s: Settings }) {
 
 /** Destino: subtitles in Brazilian Portuguese and song lyrics. */
 function Subtitles({ s }: { s: Settings }) {
-  const x = s.subtitles ?? { video: true, lyrics: true, films: true, opensubtitlesKey: "", opensubtitlesUser: "", opensubtitlesPasswordBlob: "" };
+  const x = s.subtitles ?? { video: true, lyrics: true, lyricsDefault: false, musicTags: true, films: true, opensubtitlesKey: "", opensubtitlesUser: "", opensubtitlesPasswordBlob: "" };
   const [password, setPassword] = useState("");
   const savePassword = (p: string) => void attempt(api.setOpenSubtitlesPassword(p), t("Could not save the password")).then(() => setPassword(""));
   return (
     <>
       <Group>
         <Toggle title={t("Videos: original language + Portuguese")} hint={t("YouTube and other sites: the subtitle in the video's language and one in Brazilian Portuguese (the channel's, or the site's automatic translation), inside the video")} value={x.video} onChange={(v) => save({ subtitles: { video: v } })} />
-        <Toggle title={t("Music videos and songs: only the lyrics")} hint={t("Lyrics timed to the music, from LRCLIB (free): next to the video as .srt, next to an MP3 as .lrc")} value={x.lyrics} onChange={(v) => save({ subtitles: { lyrics: v } })} />
+        <Toggle title={t("Songs: cover, artist, album and year")} hint={t("Looked up in iTunes and Deezer (free): album cover, artist, title, album, year, track and genre inside the file, named “Artist - Song”. Not found: the file stays as it came.")} value={x.musicTags ?? true} onChange={(v) => save({ subtitles: { musicTags: v } })} />
+        <Toggle title={t("Lyrics ticked by default")} hint={t("“Include the lyrics” in the video window starts ticked. The lyrics go inside the MP3/M4A and next to it (.lrc), or next to a music video (.srt).")} value={x.lyricsDefault ?? false} onChange={(v) => save({ subtitles: { lyricsDefault: v } })} />
         <Toggle title={t("Films and series: Portuguese subtitle")} hint={t("When a video file finishes (link or torrent), a Brazilian Portuguese subtitle is saved next to it as .pt-BR.srt; players load it by themselves")} value={x.films} onChange={(v) => save({ subtitles: { films: v } })} />
       </Group>
       <Group title={t("OpenSubtitles (the biggest subtitle site)")}>

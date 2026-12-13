@@ -76,10 +76,22 @@ export interface ItemExtra {
   extract?: ExtractState | null;
   seeding?: SeedState | null;
   /** A song: its lyrics are looked up after it finishes. */
-  music?: { artist?: string | null; track?: string | null; title: string; duration?: number | null } | null;
+  music?: { artist?: string | null; track?: string | null; title: string; duration?: number | null; lyrics?: boolean; audio?: boolean } | null;
+  /** A song's cover and details from a music catalogue (iTunes, Deezer). */
+  tags?: TagState | null;
   subtitle?: SubtitleState | null;
   /** Joining the sound the page loaded apart (Instagram, Facebook). */
   merge?: "running" | "done" | "failed" | null;
+}
+
+export interface TagState {
+  state: "searching" | "done" | "none" | "failed";
+  source?: string | null;
+  artist?: string | null;
+  title?: string | null;
+  album?: string | null;
+  year?: string | null;
+  error?: string | null;
 }
 
 export interface SubtitleState {
@@ -442,6 +454,10 @@ export interface Settings {
   subtitles: {
     video: boolean;
     lyrics: boolean;
+    /** "Include the lyrics" starts ticked in the video window. */
+    lyricsDefault: boolean;
+    /** Songs: album cover, artist, title, album, year from a music catalogue. */
+    musicTags: boolean;
     films: boolean;
     opensubtitlesKey: string;
     opensubtitlesUser: string;

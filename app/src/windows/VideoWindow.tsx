@@ -114,6 +114,8 @@ export default function VideoWindow({ id }: { id: string }) {
   const [langs, setLangs] = useState(settings?.video.subtitleLangs ?? "en.*");
   const [autoSubs, setAutoSubs] = useState(settings?.video.autoSubtitles ?? false);
   const [thumb, setThumb] = useState(settings?.video.embedThumbnail ?? true);
+  // Destino: the song's lyrics, only when asked for.
+  const [lyrics, setLyrics] = useState(settings?.subtitles?.lyricsDefault ?? false);
   const [meta, setMeta] = useState(settings?.video.embedMetadata ?? true);
   const [embedChapters, setEmbedChapters] = useState(settings?.video.embedChapters ?? true);
   const [sponsor, setSponsor] = useState<Sponsor>(settings?.video.sponsorblock ?? "off");
@@ -248,6 +250,7 @@ export default function VideoWindow({ id }: { id: string }) {
           embedMetadata: meta,
           embedChapters,
           sponsorblock: { mode: sponsor, categories: ["sponsor", "selfpromo", "interaction"] },
+          lyrics,
         },
         saveDir: dir || undefined,
         title,
@@ -386,6 +389,14 @@ export default function VideoWindow({ id }: { id: string }) {
                   {t("Browse…")}
                 </button>
                 <RecentDirs current={dir} onPick={setDir} />
+              </div>
+            </div>
+            <div className="vopt">
+              <span>
+                <Icon name="subtitle" size={15} /> {t("Song lyrics")}
+              </span>
+              <div className="inline">
+                <Switch checked={lyrics} label={t("Include the lyrics")} onChange={setLyrics} />
               </div>
             </div>
             {exists && !section && (

@@ -202,6 +202,9 @@ pub struct ItemExtra {
     /// Joining that audio: `running`, `done`, `failed`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub merge: Option<String>,
+    /// A song's cover and details from a music catalogue.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tags: Option<TagState>,
 }
 
 /// Destino: an audio track to join into a downloaded video.
@@ -224,6 +227,27 @@ pub struct MusicTag {
     /// The video's title, when the site gave no artist and track.
     pub title: String,
     pub duration: Option<f64>,
+    /// The channel ("AnittaVEVO", "Jorge e Mateus - Topic"): a hint for the artist.
+    pub channel: Option<String>,
+    /// The lyrics were asked for ("Include the lyrics" in the video window).
+    pub lyrics: bool,
+    /// Downloaded as audio only (MP3/M4A…), not as a video.
+    pub audio: bool,
+}
+
+/// Destino: the cover and details a song got from a music catalogue.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+#[serde(default, rename_all = "camelCase")]
+pub struct TagState {
+    /// `searching`, `done`, `none` (not found: the file stays as it came), `failed`.
+    pub state: String,
+    /// `iTunes` or `Deezer`.
+    pub source: Option<String>,
+    pub artist: Option<String>,
+    pub title: Option<String>,
+    pub album: Option<String>,
+    pub year: Option<String>,
+    pub error: Option<String>,
 }
 
 /// Destino: the Brazilian Portuguese subtitle (or the lyrics) of a finished download.

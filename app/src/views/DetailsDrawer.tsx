@@ -226,6 +226,18 @@ function ExtraPanel({ id }: { id: string }) {
           )}
         </div>
       )}
+      {done && x.music && x.tags && (
+        <div className="dd-extra__row">
+          <span className="dd-drawer__label">{t("Song")}</span>
+          <span className="ellipsis">
+            {x.tags.state === "done"
+              ? [x.tags.artist, x.tags.title, x.tags.album, x.tags.year].filter(Boolean).join(" · ")
+              : x.tags.state === "searching"
+                ? t("looking for the cover and details")
+                : t("not found in the catalogues: kept as it came")}
+          </span>
+        </div>
+      )}
       {subs && (
         <div className="dd-extra__row">
           <span className="dd-drawer__label">{x.music ? t("Lyrics") : t("Subtitle")}</span>
