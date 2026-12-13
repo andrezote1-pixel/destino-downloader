@@ -102,5 +102,6 @@
   "{count} scheduled for {time}": {
     "one": "{count} scheduled for {time}",
     "other": "{count} scheduled for {time}"
-  }
+  },
+  "Copying the link of a YouTube video opens the window to download it": "Copying the link of a YouTube video opens the window to download it"
 }

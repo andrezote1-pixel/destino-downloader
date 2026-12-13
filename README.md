@@ -163,7 +163,8 @@ A janela foi pensada para ter só o necessário à vista.
 - **Verificar links:** antes de baixar, o botão confere em cada servidor se o arquivo ainda existe e qual o tamanho; os que estão fora do ar ficam com um ponto vermelho e saem da seleção.
 - **Padrões numéricos:** `arquivo[001-120].jpg` vira 120 links.
 - **Captura de site:** percorre as páginas de um site e lista os arquivos encontrados, com filtros por tipo, tamanho e profundidade (*Ferramentas › Captura de site*).
-- **Área de transferência:** quando você copia um link de download, o programa oferece baixar (pode ser desligado).
+- **Área de transferência:** quando você copia um link de download, o programa oferece baixar (pode ser desligado). No YouTube, basta clicar com o botão direito num vídeo e escolher **Copiar endereço do link**: o Destino abre na hora a janela para baixar, com as qualidades.
+- **Tudo na pasta Downloads:** todo download vai direto para a pasta Downloads, sem subpastas (dá para ligar "uma pasta para cada download" nas Configurações). O som de "download concluído" vem desligado.
 - **Arrastar e soltar:** solte links ou arquivos `.torrent` em qualquer lugar da janela.
 
 ### 🤖 Modelos de IA

@@ -941,12 +941,32 @@ mod tests {
                 ..Default::default()
             })
             .unwrap();
+        // Everything goes straight into the chosen folder; the package still groups and queues.
         let curso: Vec<_> = items.iter().filter(|i| i.extra.package.as_deref() == Some("curso")).collect();
         assert_eq!(curso.len(), 2);
-        assert!(curso.iter().all(|i| i.save_dir == base.join("curso") && i.queue_id.as_deref() == Some("night")));
+        assert!(curso.iter().all(|i| i.save_dir == base && i.queue_id.as_deref() == Some("night")));
         let x = items.iter().find(|i| i.extra.package.as_deref() == Some("x")).unwrap();
-        assert_eq!(x.save_dir, base.join("x"));
+        assert_eq!(x.save_dir, base);
         assert_eq!(x.queue_id, None);
+
+        // With "a folder for each download" on, each package gets its own folder.
+        core.update_settings(&serde_json::json!({"downloads": {"folderPerFile": true}})).unwrap();
+        let batch = core.open_batch(
+            "Links".into(),
+            None,
+            [&a].into_iter().map(|u| crate::events::BatchEntry { url: u.clone(), ..Default::default() }).collect(),
+        );
+        let items = core
+            .confirm_batch(super::super::capture::BatchDecision {
+                id: batch.id,
+                urls: vec![a.clone()],
+                save_dir: Some(base.clone()),
+                mode: super::super::capture::StartMode::Later,
+                packages: [(a.clone(), "curso".to_string())].into(),
+                ..Default::default()
+            })
+            .unwrap();
+        assert_eq!(items[0].save_dir, base.join("curso"));
         core.shutdown().await;
     }
 

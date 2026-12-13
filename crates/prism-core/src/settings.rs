@@ -35,6 +35,31 @@ pub struct Settings {
     pub onboarding_done: bool,
     /// The app version whose "What's new" the user has seen ("" before 1.1.0).
     pub last_seen_version: String,
+    /// Destino: one-time adjustments already applied to settings saved by older versions.
+    pub destino_adjusted: u32,
+}
+
+/// Destino: the adjustments in [`Settings::adjust_for_destino`] (bump it to add another).
+pub const DESTINO_ADJUSTMENTS: u32 = 1;
+
+impl Settings {
+    /// Destino 1.3.7: every download goes straight into the Downloads folder (no per-file or
+    /// per-category folders), finished downloads make no sound and copied links are watched
+    /// (a copied YouTube link opens the download window). Applied once to older settings;
+    /// returns whether anything was changed.
+    pub fn adjust_for_destino(&mut self) -> bool {
+        if self.destino_adjusted >= DESTINO_ADJUSTMENTS {
+            return false;
+        }
+        self.downloads.default_dir = crate::paths::default_download_dir();
+        self.downloads.folder_per_file = false;
+        self.downloads.use_category_folders = false;
+        self.sounds.on_complete = false;
+        self.sounds.on_queue_done = false;
+        self.clipboard.monitor = true;
+        self.destino_adjusted = DESTINO_ADJUSTMENTS;
+        true
+    }
 }
 
 /// Destino: what a torrent does with its upload and after it finishes.
@@ -377,7 +402,7 @@ impl Default for Downloads {
         Self {
             default_dir: crate::paths::default_download_dir(),
             use_category_folders: false,
-            folder_per_file: true,
+            folder_per_file: false,
             default_connections: 8,
             max_connections: 32,
             conflict: ConflictAction::Ask,
@@ -600,9 +625,9 @@ impl Default for Sounds {
     fn default() -> Self {
         Self {
             enabled: true,
-            on_complete: true,
+            on_complete: false,
             on_failed: true,
-            on_queue_done: true,
+            on_queue_done: false,
             volume: 0.6,
             complete_sound: "classic".into(),
             custom_complete: String::new(),
@@ -766,6 +791,26 @@ fn merge_json(target: &mut serde_json::Value, patch: &serde_json::Value) {
 
 #[cfg(test)]
 mod tests {
+    /// Destino 1.3.7: older settings move to "everything in Downloads, no completion sound,
+    /// copied links watched" once; a choice made afterwards is kept.
+    #[test]
+    fn older_settings_are_adjusted_once() {
+        let mut s: Settings = serde_json::from_str(
+            r#"{"downloads":{"defaultDir":"D:\\Baixados","folderPerFile":true,"useCategoryFolders":true},
+                "sounds":{"onComplete":true,"onQueueDone":true,"onFailed":true},
+                "clipboard":{"monitor":false}}"#,
+        )
+        .unwrap();
+        assert!(s.adjust_for_destino());
+        assert_eq!(s.downloads.default_dir, crate::paths::default_download_dir());
+        assert!(!s.downloads.folder_per_file && !s.downloads.use_category_folders);
+        assert!(!s.sounds.on_complete && !s.sounds.on_queue_done && s.sounds.on_failed);
+        assert!(s.clipboard.monitor);
+        s.sounds.on_complete = true;
+        assert!(!s.adjust_for_destino());
+        assert!(s.sounds.on_complete);
+    }
+
     use super::*;
 
     #[test]

@@ -887,8 +887,9 @@ impl Core {
                     .get(&e.url)
                     .map(|p| super::sanitize_name(p.trim()))
                     .filter(|p| !p.is_empty());
-                // Destino: a package downloads into its own folder.
-                let save_dir = match &package {
+                // Destino: with "a folder for each download" on, a package downloads into its
+                // own folder; otherwise straight into the Downloads folder like everything else.
+                let save_dir = match package.as_ref().filter(|_| settings.downloads.folder_per_file) {
                     Some(p) => Some(
                         d.save_dir
                             .clone()
@@ -2776,8 +2777,8 @@ mod file_name_tests {
         assert_eq!(list[0].file_name, "First [aaaaaaaaaaa].mp4");
 
         // #108: the same video saved again keeps the earlier file, unless asked to replace it.
-        // Destino Downloader: cada vídeo fica numa pasta com o nome dele.
-        let dl = tmp.path().join("dl").join("Saved");
+        // Destino Downloader 1.3.7: tudo vai direto para a pasta Downloads.
+        let dl = tmp.path().join("dl");
         std::fs::create_dir_all(&dl).unwrap();
         std::fs::write(dl.join("Saved.mp4"), b"earlier").unwrap();
         assert!(core.video_file_exists(None, "Saved.mp4", false));

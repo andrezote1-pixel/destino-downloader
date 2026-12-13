@@ -21,6 +21,13 @@ pub fn extract_urls(text: &str, extensions: &[String]) -> Vec<String> {
             || token.starts_with("ftp://"))
             && url::Url::parse(token).is_ok()
         {
+            if is_youtube_video(token) {
+                out.push(token.to_string());
+                if out.len() >= 200 {
+                    break;
+                }
+                continue;
+            }
             let path = token.split(['?', '#']).next().unwrap_or("");
             let last = path.rsplit('/').next().unwrap_or("");
             if let Some((_, ext)) = last.rsplit_once('.')
@@ -35,6 +42,36 @@ pub fn extract_urls(text: &str, extensions: &[String]) -> Vec<String> {
     }
     out.dedup();
     out
+}
+
+/// Destino: a link to a YouTube video (watch, Shorts, live or youtu.be), as "Copy link address"
+/// gives it. Copying one opens the download window with the qualities.
+pub fn is_youtube_video(link: &str) -> bool {
+    let Ok(u) = url::Url::parse(link) else {
+        return false;
+    };
+    if !matches!(u.scheme(), "http" | "https") {
+        return false;
+    }
+    let host = u.host_str().unwrap_or("").to_ascii_lowercase();
+    let host = host
+        .strip_prefix("www.")
+        .or_else(|| host.strip_prefix("m."))
+        .or_else(|| host.strip_prefix("music."))
+        .unwrap_or(&host);
+    let mut segments = u.path_segments().into_iter().flatten().filter(|s| !s.is_empty());
+    let first = segments.next().unwrap_or("");
+    let second = segments.next().unwrap_or("");
+    let id = |s: &str| s.len() >= 6 && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+    match host {
+        "youtu.be" => id(first),
+        "youtube.com" | "youtube-nocookie.com" => match first {
+            "watch" => u.query_pairs().any(|(k, v)| k == "v" && id(&v)),
+            "shorts" | "live" | "embed" => id(second),
+            _ => false,
+        },
+        _ => false,
+    }
 }
 
 /// One entry of the captured extensions: a name (`zip`) or, as in the browser extension, a
@@ -183,6 +220,34 @@ mod tests {
             ]
         );
         assert!(extract_urls("hello world", &exts).is_empty());
+    }
+
+    /// Destino: "Copy link address" on a YouTube video opens the download window.
+    #[test]
+    fn a_copied_youtube_video_link_is_taken() {
+        let exts = vec!["zip".to_string()];
+        for link in [
+            "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+            "https://youtube.com/watch?v=dQw4w9WgXcQ&list=PL123&index=2",
+            "https://m.youtube.com/watch?v=dQw4w9WgXcQ&t=42s",
+            "https://music.youtube.com/watch?v=dQw4w9WgXcQ",
+            "https://youtu.be/dQw4w9WgXcQ?si=abc",
+            "https://www.youtube.com/shorts/aBcDeF12345",
+            "https://www.youtube.com/live/aBcDeF12345",
+        ] {
+            assert_eq!(extract_urls(link, &exts), vec![link], "{link}");
+        }
+        for not_video in [
+            "https://www.youtube.com/",
+            "https://www.youtube.com/@canal",
+            "https://www.youtube.com/results?search_query=musica",
+            "https://www.youtube.com/playlist?list=PL123",
+            "https://www.youtube.com/watch",
+            "https://notyoutube.com/watch?v=dQw4w9WgXcQ",
+            "youtube.com/watch?v=dQw4w9WgXcQ",
+        ] {
+            assert!(extract_urls(not_video, &exts).is_empty(), "{not_video}");
+        }
     }
 
     /// Patterns work as in the browser extension: `0??` takes the parts of a split archive (#277).

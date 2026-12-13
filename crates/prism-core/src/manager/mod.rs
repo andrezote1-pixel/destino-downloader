@@ -160,10 +160,16 @@ impl Core {
         let db = Db::open(&opts.data_dir.join("prism.db")).context("open database")?;
         restrict_permissions(&opts.data_dir);
 
-        let settings: Settings = db
+        let mut settings: Settings = db
             .get_setting("settings")?
             .and_then(|s| serde_json::from_str(&s).ok())
-            .unwrap_or_default();
+            .unwrap_or_else(|| Settings {
+                destino_adjusted: crate::settings::DESTINO_ADJUSTMENTS,
+                ..Default::default()
+            });
+        if settings.adjust_for_destino() {
+            db.set_setting("settings", &serde_json::to_string(&settings)?)?;
+        }
 
         let mut categories = db.categories()?;
         if categories.is_empty() {

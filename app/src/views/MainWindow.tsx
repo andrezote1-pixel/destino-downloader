@@ -191,7 +191,8 @@ function useCoreNotifications() {
         }
         else if (e.type === "queueFinished") toast(t("{name} finished", { name: e.payload.name }), { kind: "success" });
         else if (e.type === "notify") toast(e.payload.title, { body: e.payload.body });
-        else if (e.type === "clipboardUrls" && e.payload.length)
+        // Um link do YouTube copiado já abre a janela de baixar vídeo; o aviso seria repetido.
+        else if (e.type === "clipboardUrls" && e.payload.length && !(e.payload.length === 1 && /^https?:\/\/([a-z]+\.)?(youtube\.com|youtu\.be)\//i.test(e.payload[0])))
           toast(e.payload.length > 1 ? t("{count} links copied", { count: e.payload.length }) : t("Link copied"), {
             body: e.payload[0],
             // The core opens the Download Links window for the batch itself (#37).

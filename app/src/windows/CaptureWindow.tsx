@@ -37,7 +37,7 @@ export default function CaptureWindow({ id }: { id: string }) {
   const [remember, setRemember] = useState(false);
   // "Put it in its own folder" (#223): Downloads/Example/Example.zip.
   // Destino Downloader: marcado por padrão (Downloads\nome-do-arquivo\).
-  const [ownFolder, setOwnFolder] = useState(() => useApp.getState().settings?.downloads.folderPerFile ?? true);
+  const [ownFolder, setOwnFolder] = useState(() => useApp.getState().settings?.downloads.folderPerFile ?? false);
   const [more, setMore] = useState(true);
   const [free, setFree] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
