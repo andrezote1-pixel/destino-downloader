@@ -1108,7 +1108,7 @@ const commands: Record<string, (args: Record<string, unknown>) => unknown> = {
     qrSvg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 29 29" width="240" height="240"><rect width="29" height="29" fill="#fff"/>${Array.from({ length: 140 }, (_, i) => `<rect x="${(i * 7) % 25 + 2}" y="${Math.floor((i * 7) / 25) % 25 + 2}" width="1" height="1"/>`).join("")}<rect x="2" y="2" width="7" height="7" fill="none" stroke="#000"/><rect x="20" y="2" width="7" height="7" fill="none" stroke="#000"/><rect x="2" y="20" width="7" height="7" fill="none" stroke="#000"/></svg>`,
   }),
   open_share: () => undefined,
-  phone_link: () => ({ url: "http://192.168.0.12:47811/m/9f2c41d07a", addUrl: "http://192.168.0.12:47811/m/9f2c41d07a/add?url=", qrSvg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 29 29"><rect width="29" height="29" fill="#fff"/>${Array.from({ length: 160 }, (_, i) => `<rect x="${(i * 11) % 25 + 2}" y="${Math.floor((i * 11) / 25) % 25 + 2}" width="1" height="1"/>`).join("")}</svg>` }),
+  phone_link: () => ({ url: "http://192.168.0.12:47811/m/9f2c41d07a", addUrl: "https://ntfy.sh/destino-4be19c07a2d8e3f1a6b5c4d3/publish?message=", qrSvg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 29 29"><rect width="29" height="29" fill="#fff"/>${Array.from({ length: 160 }, (_, i) => `<rect x="${(i * 11) % 25 + 2}" y="${Math.floor((i * 11) / 25) % 25 + 2}" width="1" height="1"/>`).join("")}</svg>` }),
   phone_new_address: () => ({ url: "http://192.168.0.12:47811/m/77ab01e3c4", addUrl: "http://192.168.0.12:47811/m/77ab01e3c4/add?url=", qrSvg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 29 29"><rect width="29" height="29" fill="#fff"/></svg>` }),
   phone_off: () => undefined,
   ai_transcribe: () => undefined,

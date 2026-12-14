@@ -1580,10 +1580,8 @@
   "Point the iPhone's camera at the code (same Wi-Fi as this computer) and open the page.": "Aponte a câmera do iPhone para o código (no mesmo Wi-Fi deste computador) e abra a página.",
   "Paste any link there and tap Download: the computer starts at once. The list shows how the downloads are going.": "Cole qualquer link lá e toque em Baixar: o computador começa na hora. A lista mostra o andamento dos downloads.",
   "To keep it on the iPhone: tap Share › Add to Home Screen. It becomes a Destino icon.": "Para deixar no iPhone: toque em Compartilhar › Adicionar à Tela de Início. Vira um ícone do Destino.",
-  "With a Shortcut, any app's Share button sends the link to the computer (Safari, YouTube, Instagram, Drive…). Make it once in the Shortcuts app:": "Com um Atalho, o botão Compartilhar de qualquer app manda o link para o computador (Safari, YouTube, Instagram, Drive…). Crie uma vez no app Atalhos:",
   "Open Shortcuts › + › name it “Baixar no PC”. In its details, turn on “Show in Share Sheet” (receives URLs).": "Abra Atalhos › + › dê o nome “Baixar no PC”. Nos detalhes dele, ligue “Mostrar na Planilha de Compartilhamento” (recebe URLs).",
   "Add “Show Notification” (optional). Done: in any app, Share › Baixar no PC.": "Adicione “Mostrar Notificação” (opcional). Pronto: em qualquer app, Compartilhar › Baixar no PC.",
-  "Works on the home Wi-Fi. If Windows asks, allow Destino Downloader on private networks.": "Funciona no Wi-Fi de casa. Se o Windows perguntar, permita o Destino Downloader em redes privadas.",
   "Copy page address": "Copiar endereço",
   "New address: the old page and Shortcut stopped working": "Endereço novo: a página e o Atalho antigos pararam de funcionar",
   "Turn off": "Desligar",
@@ -1606,5 +1604,8 @@
   "Faster or more accurate. Changing it downloads the other model the next time.": "Mais rápido ou mais caprichado. Trocar baixa o outro modelo na próxima vez.",
   "Fast (150 MB)": "Rápido (150 MB)",
   "Good (490 MB)": "Bom (490 MB)",
-  "Best (570 MB, slower)": "Melhor (570 MB, mais lento)"
+  "Best (570 MB, slower)": "Melhor (570 MB, mais lento)",
+  "With a Shortcut, any app's Share button sends the link to the computer (Safari, YouTube, Instagram, Drive…) — at home or anywhere else. Make it once in the Shortcuts app:": "Com um Atalho, o botão Compartilhar de qualquer app manda o link para o computador (Safari, YouTube, Instagram, Drive…) — em casa ou em qualquer lugar. Crie uma vez no app Atalhos:",
+  "The page works on the home Wi-Fi (finished files have “Save on the iPhone”). If Windows asks, allow Destino Downloader on private networks.": "A página funciona no Wi-Fi de casa (os arquivos prontos têm “Salvar no iPhone”). Se o Windows perguntar, permita o Destino Downloader em redes privadas.",
+  "Away from home the link goes through ntfy.sh (a free notification service) in a secret channel that is only yours. Links sent while the computer is off start when it is on again (up to 12 hours).": "Fora de casa, o link passa pelo ntfy.sh (um serviço gratuito de avisos), num canal secreto só seu. Link mandado com o computador desligado começa quando ele ligar (até 12 horas)."
 }

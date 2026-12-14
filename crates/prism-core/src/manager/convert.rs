@@ -24,6 +24,8 @@ pub(crate) struct ShareState {
     links: Mutex<HashMap<String, String>>,
     /// Port of the server the iPad downloads from (on the local network).
     server: tokio::sync::OnceCell<u16>,
+    /// The phone's relay listener is running (one per program).
+    pub(crate) relay_running: std::sync::atomic::AtomicBool,
 }
 
 /// What the "Send to the iPad" window shows.

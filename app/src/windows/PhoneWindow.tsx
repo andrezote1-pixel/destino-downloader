@@ -54,7 +54,7 @@ export default function PhoneWindow() {
           </div>
         ) : (
           <div className="phone__shortcut">
-            <p className="phone__lead">{t("With a Shortcut, any app's Share button sends the link to the computer (Safari, YouTube, Instagram, Drive…). Make it once in the Shortcuts app:")}</p>
+            <p className="phone__lead">{t("With a Shortcut, any app's Share button sends the link to the computer (Safari, YouTube, Instagram, Drive…) — at home or anywhere else. Make it once in the Shortcuts app:")}</p>
             <ol className="share__steps">
               <li>{t("Open Shortcuts › + › name it “Baixar no PC”. In its details, turn on “Show in Share Sheet” (receives URLs).")}</li>
               <li>{t("Add the action “URL Encode” with “Shortcut Input” (so links with # or & arrive whole).")}</li>
@@ -70,7 +70,10 @@ export default function PhoneWindow() {
           </div>
         )}
         <p className="share__note">
-          <Icon name="info" size={13} /> {t("Works on the home Wi-Fi. If Windows asks, allow Destino Downloader on private networks.")}
+          <Icon name="info" size={13} />{" "}
+          {tab === "page"
+            ? t("The page works on the home Wi-Fi (finished files have “Save on the iPhone”). If Windows asks, allow Destino Downloader on private networks.")
+            : t("Away from home the link goes through ntfy.sh (a free notification service) in a secret channel that is only yours. Links sent while the computer is off start when it is on again (up to 12 hours).")}
         </p>
       </div>
       <footer className="dialog__footer">

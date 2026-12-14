@@ -144,12 +144,10 @@
   "Point the iPhone's camera at the code (same Wi-Fi as this computer) and open the page.": "Point the iPhone's camera at the code (same Wi-Fi as this computer) and open the page.",
   "Paste any link there and tap Download: the computer starts at once. The list shows how the downloads are going.": "Paste any link there and tap Download: the computer starts at once. The list shows how the downloads are going.",
   "To keep it on the iPhone: tap Share › Add to Home Screen. It becomes a Destino icon.": "To keep it on the iPhone: tap Share › Add to Home Screen. It becomes a Destino icon.",
-  "With a Shortcut, any app's Share button sends the link to the computer (Safari, YouTube, Instagram, Drive…). Make it once in the Shortcuts app:": "With a Shortcut, any app's Share button sends the link to the computer (Safari, YouTube, Instagram, Drive…). Make it once in the Shortcuts app:",
   "Open Shortcuts › + › name it “Baixar no PC”. In its details, turn on “Show in Share Sheet” (receives URLs).": "Open Shortcuts › + › name it “Baixar no PC”. In its details, turn on “Show in Share Sheet” (receives URLs).",
   "Add “Show Notification” (optional). Done: in any app, Share › Baixar no PC.": "Add “Show Notification” (optional). Done: in any app, Share › Baixar no PC.",
   "Copy": "Copy",
   "Copied": "Copied",
-  "Works on the home Wi-Fi. If Windows asks, allow Destino Downloader on private networks.": "Works on the home Wi-Fi. If Windows asks, allow Destino Downloader on private networks.",
   "Copy page address": "Copy page address",
   "New address": "New address",
   "New address: the old page and Shortcut stopped working": "New address: the old page and Shortcut stopped working",
@@ -173,5 +171,8 @@
   "Faster or more accurate. Changing it downloads the other model the next time.": "Faster or more accurate. Changing it downloads the other model the next time.",
   "Fast (150 MB)": "Fast (150 MB)",
   "Good (490 MB)": "Good (490 MB)",
-  "Best (570 MB, slower)": "Best (570 MB, slower)"
+  "Best (570 MB, slower)": "Best (570 MB, slower)",
+  "With a Shortcut, any app's Share button sends the link to the computer (Safari, YouTube, Instagram, Drive…) — at home or anywhere else. Make it once in the Shortcuts app:": "With a Shortcut, any app's Share button sends the link to the computer (Safari, YouTube, Instagram, Drive…) — at home or anywhere else. Make it once in the Shortcuts app:",
+  "The page works on the home Wi-Fi (finished files have “Save on the iPhone”). If Windows asks, allow Destino Downloader on private networks.": "The page works on the home Wi-Fi (finished files have “Save on the iPhone”). If Windows asks, allow Destino Downloader on private networks.",
+  "Away from home the link goes through ntfy.sh (a free notification service) in a secret channel that is only yours. Links sent while the computer is off start when it is on again (up to 12 hours).": "Away from home the link goes through ntfy.sh (a free notification service) in a secret channel that is only yours. Links sent while the computer is off start when it is on again (up to 12 hours)."
 }

@@ -48,6 +48,10 @@ pub struct PhoneSettings {
     pub enabled: bool,
     /// The secret part of the page's address (a new one locks out the old address).
     pub token: String,
+    /// Away from home: the iPhone's Shortcut sends links through a secret ntfy.sh channel.
+    pub relay_topic: String,
+    /// The last message taken from it (links sent while the computer was off still come).
+    pub relay_since: String,
 }
 
 /// Destino: the adjustments in [`Settings::adjust_for_destino`] (bump it to add another).

@@ -20,32 +20,45 @@ pub struct PhoneLink {
     /// The page to open on the phone (the QR code).
     pub url: String,
     pub qr_svg: String,
-    /// For an iPhone Shortcut: this address followed by the link.
+    /// For an iPhone Shortcut (home or away): this address followed by the encoded link.
     pub add_url: String,
+}
+
+/// Where links sent from outside the home go through (a free notification service; the
+/// channel's name is the secret).
+fn relay_base() -> String {
+    std::env::var("DESTINO_RELAY_BASE").unwrap_or_else(|_| "https://ntfy.sh".into())
+}
+
+fn new_topic() -> String {
+    format!("destino-{}", super::convert::random_token())
 }
 
 impl Core {
     /// Turns the phone's page on (a secret address the first time) and returns its address.
     pub async fn phone_link(&self) -> Result<PhoneLink> {
         let s = self.settings();
-        if s.phone.token.is_empty() || !s.phone.enabled {
+        if s.phone.token.is_empty() || s.phone.relay_topic.is_empty() || !s.phone.enabled {
             let token = if s.phone.token.is_empty() { super::convert::random_token() } else { s.phone.token.clone() };
-            self.update_settings(&serde_json::json!({"phone": {"enabled": true, "token": token}}))?;
+            let topic = if s.phone.relay_topic.is_empty() { new_topic() } else { s.phone.relay_topic.clone() };
+            self.update_settings(&serde_json::json!({"phone": {"enabled": true, "token": token, "relayTopic": topic}}))?;
+            self.relay_start();
         }
-        let token = self.settings().phone.token;
+        let s = self.settings().phone;
         let ip = super::convert::lan_ip().context("o computador não está conectado a uma rede (Wi-Fi ou cabo)")?;
         let port = self.share_server().await?;
-        let url = format!("http://{ip}:{port}/m/{token}");
+        let url = format!("http://{ip}:{port}/m/{}", s.token);
         Ok(PhoneLink {
             qr_svg: super::convert::qr_svg(&url)?,
-            add_url: format!("{url}/add?url="),
+            add_url: format!("{}/{}/publish?message=", relay_base(), s.relay_topic),
             url,
         })
     }
 
     /// A new secret address: the old page and Shortcut stop working.
     pub async fn phone_new_address(&self) -> Result<PhoneLink> {
-        self.update_settings(&serde_json::json!({"phone": {"token": super::convert::random_token(), "enabled": true}}))?;
+        self.update_settings(&serde_json::json!({"phone": {"token": super::convert::random_token(), "relayTopic": new_topic(), "relaySince": "", "enabled": true}}))?;
+        self.relay_start();
         self.phone_link().await
     }
 
@@ -115,6 +128,7 @@ impl Core {
     /// Starts the page's server when it was on before (after a restart).
     pub(crate) fn phone_on_start(&self) {
         if self.settings().phone.enabled {
+            self.relay_start();
             let core = self.clone();
             tokio::spawn(async move {
                 if let Err(e) = core.share_server().await {
@@ -123,6 +137,105 @@ impl Core {
             });
         }
     }
+}
+
+impl Core {
+    /// Listens to the secret channel for links sent from anywhere (one listener at a time).
+    fn relay_start(&self) {
+        if self.0.share.relay_running.swap(true, std::sync::atomic::Ordering::SeqCst) {
+            return;
+        }
+        let weak = std::sync::Arc::downgrade(&self.0);
+        tokio::spawn(async move {
+            let client = match reqwest::Client::builder()
+                .user_agent(concat!("DestinoDownloader/", env!("CARGO_PKG_VERSION")))
+                .connect_timeout(std::time::Duration::from_secs(20))
+                .build()
+            {
+                Ok(c) => c,
+                Err(_) => return,
+            };
+            let mut wait = 2u64;
+            loop {
+                let Some(inner) = weak.upgrade() else { break };
+                let core = Core(inner);
+                let s = core.settings().phone;
+                if !s.enabled || s.relay_topic.is_empty() {
+                    drop(core);
+                    tokio::time::sleep(std::time::Duration::from_secs(20)).await;
+                    continue;
+                }
+                match core.relay_listen(&client, &s.relay_topic, &s.relay_since).await {
+                    Ok(()) => wait = 2,
+                    Err(e) => {
+                        tracing::info!("phone relay: {e:#}");
+                        wait = (wait * 2).min(120);
+                    }
+                }
+                drop(core);
+                tokio::time::sleep(std::time::Duration::from_secs(wait)).await;
+            }
+        });
+    }
+
+    /// One connection to the channel: takes each link as it arrives (and the ones sent while
+    /// the computer was off), until the channel changes or the connection drops.
+    async fn relay_listen(&self, client: &reqwest::Client, topic: &str, since: &str) -> Result<()> {
+        use futures_util::StreamExt;
+        let since = if since.is_empty() { "now" } else { since };
+        let url = format!("{}/{topic}/json?since={since}", relay_base());
+        let resp = client.get(url).send().await?.error_for_status()?;
+        let mut stream = resp.bytes_stream();
+        let mut buf = Vec::new();
+        while let Some(chunk) = stream.next().await {
+            buf.extend_from_slice(&chunk?);
+            while let Some(pos) = buf.iter().position(|b| *b == b'\n') {
+                let line: Vec<u8> = buf.drain(..=pos).collect();
+                let Ok(ev) = serde_json::from_slice::<serde_json::Value>(&line) else { continue };
+                let now = self.settings().phone;
+                if !now.enabled || now.relay_topic != topic {
+                    return Ok(()); // turned off, or a new address
+                }
+                if ev.get("event").and_then(|e| e.as_str()) != Some("message") {
+                    continue;
+                }
+                if let Some(id) = ev.get("id").and_then(|i| i.as_str()) {
+                    let _ = self.update_settings(&serde_json::json!({"phone": {"relaySince": id}}));
+                }
+                let text = ev.get("message").and_then(|m| m.as_str()).unwrap_or_default();
+                for link in links_in(text) {
+                    let result = self.phone_add(&link).await;
+                    let body = match &result {
+                        Ok(m) => m.clone(),
+                        Err(e) => format!("{e:#}"),
+                    };
+                    tracing::info!(%link, "link from the phone: {body}");
+                    self.emit(crate::events::CoreEvent::Notify {
+                        title: if result.is_ok() { "Recebido do celular".into() } else { "Link do celular não baixou".into() },
+                        body,
+                    });
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+/// The links in a message (a Shortcut may send a page's title with the link).
+pub(crate) fn links_in(text: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for t in text.split_whitespace() {
+        let t = t.trim_matches(|c| matches!(c, '"' | '\'' | '<' | '>' | '(' | ')'));
+        let decoded = if t.starts_with("http%3A") || t.starts_with("https%3A") || t.starts_with("magnet%3A") {
+            percent_encoding::percent_decode_str(t).decode_utf8_lossy().into_owned()
+        } else {
+            t.to_string()
+        };
+        if (decoded.starts_with("http://") || decoded.starts_with("https://") || decoded.starts_with("magnet:")) && !out.contains(&decoded) {
+            out.push(decoded);
+        }
+    }
+    out
 }
 
 pub(crate) fn routes() -> axum::Router<Core> {
@@ -135,6 +248,7 @@ pub(crate) fn routes() -> axum::Router<Core> {
         .route("/m/{token}/api/add", post(add_post))
         .route("/m/{token}/api/items", get(items))
         .route("/m/{token}/api/items/{id}/{action}", post(item_action))
+        .route("/m/{token}/file/{id}", get(item_file))
 }
 
 fn denied() -> Response {
@@ -241,6 +355,7 @@ async fn items(State(core): State<Core>, Path(token): Path<String>) -> Response 
                 "size": size,
                 "speed": p.map(|p| p.speed).unwrap_or(0),
                 "eta": p.and_then(|p| p.eta_secs),
+                "file": status == Status::Completed && i.path().is_file(),
             })
         })
         .collect();
@@ -271,6 +386,32 @@ pub(crate) fn link_of_query(q: &str) -> Option<String> {
     };
     let link = decoded.trim().to_string();
     (!link.is_empty()).then_some(link)
+}
+
+/// "Save on the iPhone": the finished file itself (Safari saves it in Files).
+async fn item_file(State(core): State<Core>, Path((token, id)): Path<(String, String)>) -> Response {
+    use axum::http::header;
+    if !core.phone_allowed(&token) {
+        return denied();
+    }
+    let Some(item) = core.item(&id).filter(|i| i.status == Status::Completed) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let path = item.path();
+    let Ok(file) = tokio::fs::File::open(&path).await else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let len = file.metadata().await.map(|m| m.len()).unwrap_or(0);
+    let mut res = Response::new(axum::body::Body::from_stream(tokio_util::io::ReaderStream::new(file)));
+    let h = res.headers_mut();
+    h.insert(header::CONTENT_TYPE, "application/octet-stream".parse().unwrap());
+    h.insert(header::CONTENT_LENGTH, len.to_string().parse().unwrap());
+    let ascii: String = item.file_name.chars().map(|c| if c.is_ascii_alphanumeric() || " .-_()".contains(c) { c } else { '_' }).collect();
+    let encoded = percent_encoding::utf8_percent_encode(&item.file_name, percent_encoding::NON_ALPHANUMERIC);
+    if let Ok(v) = format!("attachment; filename=\"{ascii}\"; filename*=UTF-8''{encoded}").parse() {
+        h.insert(header::CONTENT_DISPOSITION, v);
+    }
+    res
 }
 
 fn status_word(s: Status) -> &'static str {
@@ -314,7 +455,7 @@ button{font-size:16px;font-weight:600;border:0;border-radius:12px;padding:0 18px
 #msg{min-height:22px;font-size:14px;color:var(--dim);margin:6px 2px 14px}#msg.err{color:var(--warn)}
 .it{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 12px 10px;margin-bottom:10px}
 .top{display:flex;gap:10px;align-items:flex-start}.name{flex:1;font-size:15px;line-height:1.3;word-break:break-word}
-.btn{font-size:13px;padding:7px 12px;border-radius:9px;background:#22352b;color:var(--txt);font-weight:600}
+.btn{font-size:13px;padding:7px 12px;border-radius:9px;background:#22352b;color:var(--txt);font-weight:600;text-decoration:none;white-space:nowrap}
 .bar{height:6px;background:#22352b;border-radius:4px;margin:9px 0 6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc)}
 .sub{font-size:12.5px;color:var(--dim)}.done .bar i{background:#4ade80}
 .empty{color:var(--dim);text-align:center;padding:30px 0}
@@ -337,7 +478,7 @@ async function load(){try{const r=await fetch(base+'/api/items');if(!r.ok){$('#l
  const items=await r.json();if(!items.length){$('#list').innerHTML='<div class="empty">Nenhum download ainda.</div>';return}
  $('#list').innerHTML=items.map(i=>{const pct=i.size?Math.min(100,i.downloaded/i.size*100):(i.done?100:0);
   const sub=i.done?'Concluído · '+size(i.size??i.downloaded):i.active?i.status+' · '+size(i.downloaded)+' de '+size(i.size)+(i.speed?' · '+size(i.speed)+'/s':'')+(i.eta?' · faltam '+time(i.eta):''):i.status+(i.size?' · '+Math.round(pct)+'%':'');
-  const b=i.active?`<button class="btn" onclick="act('${i.id}','pause')">Pausar</button>`:(!i.done&&i.paused?`<button class="btn" onclick="act('${i.id}','resume')">Continuar</button>`:'');
+  const b=i.active?`<button class="btn" onclick="act('${i.id}','pause')">Pausar</button>`:(!i.done&&i.paused?`<button class="btn" onclick="act('${i.id}','resume')">Continuar</button>`:(i.file?`<a class="btn" href="${base}/file/${i.id}">Salvar no iPhone</a>`:''));
   return `<div class="it ${i.done?'done':''}"><div class="top"><div class="name">${esc(i.name||'…')}</div>${b}</div><div class="bar"><i style="width:${pct}%"></i></div><div class="sub">${sub}</div></div>`}).join('')}catch(_){}}
 load();setInterval(()=>{if(!document.hidden)load()},2000);
 </script></body></html>"##;
@@ -345,6 +486,55 @@ load();setInterval(()=>{if(!document.hidden)load()},2000);
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn links_come_out_of_a_message() {
+        assert_eq!(links_in("Vídeo legal https://youtu.be/abc123xyz e https://youtu.be/abc123xyz"), vec!["https://youtu.be/abc123xyz"]);
+        assert_eq!(links_in("https%3A%2F%2Fmega.nz%2Ffile%2FAb%23Key"), vec!["https://mega.nz/file/Ab#Key"]);
+        assert_eq!(links_in("magnet:?xt=urn:btih:abc"), vec!["magnet:?xt=urn:btih:abc"]);
+        assert!(links_in("bom dia").is_empty());
+    }
+
+    /// Away from home: a link sent to the secret channel is downloaded (a stand-in for ntfy.sh).
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn a_link_sent_from_anywhere_is_downloaded() {
+        let server = prism_testserver::TestServer::start(Default::default()).await.unwrap();
+        let file = server.url("/file/longe.pdf?size=1000");
+        // The channel: one message, then the connection stays open.
+        let msg = serde_json::json!({"id": "m1", "event": "message", "topic": "t", "message": format!("olha {file}")}).to_string();
+        let app = axum::Router::new().route(
+            "/{topic}/json",
+            axum::routing::get(move || {
+                let body = format!("{{\"event\":\"open\"}}\n{msg}\n");
+                async move {
+                    use futures_util::StreamExt;
+                    let stream = futures_util::stream::once(async move { Ok::<_, std::io::Error>(body) })
+                        .chain(futures_util::stream::pending::<Result<String, std::io::Error>>());
+                    axum::body::Body::from_stream(stream)
+                }
+            }),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        // SAFETY: only this test reads the variable.
+        unsafe { std::env::set_var("DESTINO_RELAY_BASE", format!("http://{addr}")) };
+        let tmp = tempfile::tempdir().unwrap();
+        let core = Core::start(crate::manager::CoreOptions { data_dir: tmp.path().join("data"), ipc: false, clipboard: false }).await.unwrap();
+        core.update_settings(&serde_json::json!({"downloads": {"defaultDir": tmp.path().join("dl")}, "phone": {"enabled": true, "token": "x", "relayTopic": "t"}})).unwrap();
+        core.relay_start();
+        let mut found = None;
+        for _ in 0..100 {
+            found = core.0.state.lock().items.values().find(|i| i.file_name == "longe.pdf").map(|i| i.id.clone());
+            if found.is_some() {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        }
+        assert!(found.is_some(), "the link from the channel was not added");
+        assert_eq!(core.settings().phone.relay_since, "m1");
+        core.shutdown().await;
+    }
 
     #[test]
     fn the_shortcuts_link_comes_whole() {
@@ -367,7 +557,7 @@ mod tests {
                 return;
             }
         };
-        assert!(link.add_url.ends_with("/add?url="));
+        assert!(link.add_url.ends_with("/publish?message="));
         let host = link.url.split('/').nth(2).unwrap().to_string();
         let port = host.rsplit(':').next().unwrap();
         let local = link.url.replace(&host, &format!("127.0.0.1:{port}"));
@@ -388,6 +578,18 @@ mod tests {
         // Not a link.
         let r = c.post(format!("{local}/api/add")).json(&serde_json::json!({"url": "bom dia"})).send().await.unwrap();
         assert_eq!(r.status(), 400);
+        // "Save on the iPhone" once it finished.
+        let id = list[0]["id"].as_str().unwrap().to_string();
+        for _ in 0..100 {
+            if core.item(&id).is_some_and(|i| i.status == Status::Completed) {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        }
+        let f = c.get(format!("{local}/file/{id}")).send().await.unwrap();
+        assert_eq!(f.status(), 200);
+        assert!(f.headers()["content-disposition"].to_str().unwrap().starts_with("attachment"));
+        assert_eq!(f.bytes().await.unwrap().len(), 300000);
         // A new address locks out the old one.
         core.phone_new_address().await.unwrap();
         assert_eq!(c.get(&local).send().await.unwrap().status(), 404);
