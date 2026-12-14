@@ -1,4 +1,4 @@
-# Destino para iPhone — monta o app (.ipa sem assinatura) para instalar pelo SideStore ou AltStore,
+# Destino para iPhone e iPad — monta o app (.ipa) para instalar pelo SideStore ou AltStore,
 # que assinam com o seu Apple ID. Roda junto com o instalador do Windows (montar.yml) ou à mão.
 name: iPhone
 
@@ -10,8 +10,8 @@ permissions:
 
 jobs:
   ipa:
-    name: App para iPhone (.ipa)
-    runs-on: macos-15
+    name: App para iPhone e iPad (.ipa)
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -20,12 +20,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Xcode mais novo
+      - name: Xcode
+        run: xcodebuild -version
+      - name: Ferramentas (XcodeGen, PyYAML)
         run: |
-          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
-          xcodebuild -version
-      - name: Ferramentas (XcodeGen)
-        run: brew install xcodegen
+          brew install xcodegen
+          python3 -m pip install --user --break-system-packages pyyaml || python3 -m pip install --user pyyaml
       - name: Dependências
         run: npm ci --prefix mobile
       - name: Ícones
@@ -34,6 +34,12 @@ jobs:
       - name: Projeto do Xcode
         working-directory: mobile
         run: npx tauri ios init --ci
+      - name: Widget, Atividade ao Vivo e iPad
+        working-directory: mobile
+        run: |
+          VER=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          python3 ios-widget/add_widget.py src-tauri/gen/apple "$VER"
+          (cd src-tauri/gen/apple && xcodegen generate)
       - name: Compilar (sem assinatura)
         working-directory: mobile
         run: npx tauri ios build --no-sign --ci
@@ -47,6 +53,15 @@ jobs:
           test -n "$APP"
           mkdir -p out/Payload
           cp -R "$APP" out/Payload/
+          A="out/Payload/$(basename "$APP")"
+          ls -la "$A/PlugIns" || echo "sem widget!"
+          # Assinatura provisória com os direitos (grupo do app), que o SideStore/AltStore
+          # leem para registrar o grupo antes de assinar com o seu Apple ID.
+          if [ -d "$A/PlugIns/DestinoWidget.appex" ]; then
+            codesign -f -s - --entitlements mobile/ios-widget/DestinoWidget.entitlements "$A/PlugIns/DestinoWidget.appex"
+          fi
+          codesign -f -s - --entitlements mobile/ios-widget/Destino.entitlements "$A"
+          codesign -d --entitlements - "$A" || true
           (cd out && zip -qry "Destino-iPhone-$VER.ipa" Payload)
           ls -la out
           echo "ver=$VER" >> "$GITHUB_OUTPUT"
@@ -60,9 +75,9 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: iphone-v${{ steps.ipa.outputs.ver }}
-          name: Destino para iPhone ${{ steps.ipa.outputs.ver }}
+          name: Destino para iPhone e iPad ${{ steps.ipa.outputs.ver }}
           body: |
-            App do Destino para iPhone. Instale pelo SideStore ou AltStore (eles assinam com o seu Apple ID; renove a cada 7 dias).
+            App do Destino para iPhone e iPad. Instale pelo SideStore ou AltStore (eles assinam com o seu Apple ID; com conta gratuita, renove a cada 7 dias).
           make_latest: false
           prerelease: true
           files: out/*.ipa
