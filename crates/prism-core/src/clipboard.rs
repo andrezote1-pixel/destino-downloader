@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+#[cfg(feature = "clipboard")]
 use std::time::Duration;
 
 /// Extract downloadable URLs from clipboard text.
@@ -138,6 +139,27 @@ impl ClipboardMonitor {
         std::thread::Builder::new()
             .name("prism-clipboard".into())
             .spawn(move || {
+                #[cfg(not(feature = "clipboard"))]
+                {
+                    let _ = (&flag, &extensions, &on_urls);
+                    tracing::info!("clipboard watching is not part of this build");
+                }
+                #[cfg(feature = "clipboard")]
+                watch(flag, extensions, on_urls);
+            })
+            .ok();
+        Self { stop }
+    }
+}
+
+#[cfg(feature = "clipboard")]
+fn watch<E, F>(flag: Arc<AtomicBool>, extensions: E, on_urls: F)
+where
+    E: Fn() -> Option<Vec<String>> + Send + 'static,
+    F: Fn(Vec<String>) + Send + 'static,
+{
+    {
+        {
                 let Ok(mut clipboard) = arboard::Clipboard::new() else {
                     tracing::warn!("clipboard unavailable; monitor disabled");
                     return;
@@ -173,14 +195,14 @@ impl ClipboardMonitor {
                         on_urls(urls);
                     }
                 }
-            })
-            .expect("spawn clipboard thread");
-        Self { stop }
+        }
     }
 }
 
 /// A counter the OS bumps on every clipboard change (`None`: not available, read every time).
+#[cfg_attr(not(feature = "clipboard"), allow(dead_code))]
 #[cfg(windows)]
+#[cfg_attr(not(feature = "clipboard"), allow(dead_code))]
 fn change_stamp() -> Option<i64> {
     // SAFETY: no arguments; returns 0 when the caller has no window station access.
     let n = unsafe { windows_sys::Win32::System::DataExchange::GetClipboardSequenceNumber() };
@@ -189,18 +211,21 @@ fn change_stamp() -> Option<i64> {
 
 #[cfg(target_os = "macos")]
 #[allow(unused_unsafe)]
+#[cfg_attr(not(feature = "clipboard"), allow(dead_code))]
 fn change_stamp() -> Option<i64> {
     let pb = unsafe { objc2_app_kit::NSPasteboard::generalPasteboard() };
     Some(unsafe { pb.changeCount() } as i64)
 }
 
 #[cfg(not(any(windows, target_os = "macos")))]
+#[cfg_attr(not(feature = "clipboard"), allow(dead_code))]
 fn change_stamp() -> Option<i64> {
     None
 }
 
 /// Content marked secret by password managers (nspasteboard.org / Windows exclusion format).
 #[cfg(windows)]
+#[cfg_attr(not(feature = "clipboard"), allow(dead_code))]
 fn is_concealed() -> bool {
     use windows_sys::Win32::System::DataExchange::{
         IsClipboardFormatAvailable, RegisterClipboardFormatW,
@@ -217,6 +242,7 @@ fn is_concealed() -> bool {
 
 #[cfg(target_os = "macos")]
 #[allow(unused_unsafe)]
+#[cfg_attr(not(feature = "clipboard"), allow(dead_code))]
 fn is_concealed() -> bool {
     let pb = unsafe { objc2_app_kit::NSPasteboard::generalPasteboard() };
     let Some(types) = (unsafe { pb.types() }) else {
@@ -229,6 +255,7 @@ fn is_concealed() -> bool {
 }
 
 #[cfg(not(any(windows, target_os = "macos")))]
+#[cfg_attr(not(feature = "clipboard"), allow(dead_code))]
 fn is_concealed() -> bool {
     false
 }

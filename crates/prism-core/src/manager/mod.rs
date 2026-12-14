@@ -17,6 +17,7 @@ mod convert;
 mod trackers;
 mod hosted;
 mod phone;
+#[cfg(feature = "ai")]
 mod ai_subtitles;
 mod subtitles;
 mod music;

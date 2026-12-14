@@ -11,6 +11,7 @@ pub mod categories;
 pub mod clipboard;
 pub mod convert;
 pub mod hosters;
+#[cfg(feature = "ai")]
 pub mod transcribe;
 pub mod db;
 pub mod events;

@@ -152,7 +152,10 @@ impl Core {
         }
         if matches!(item.kind, ItemKind::Video | ItemKind::Hls | ItemKind::Dash) && !manual {
             // A site's video: its subtitles came with it; none at all → AI (setting on).
+            #[cfg(feature = "ai")]
             return self.ai_subtitle_if_missing(item);
+            #[cfg(not(feature = "ai"))]
+            return false;
         }
         if !manual && !settings.subtitles.films {
             return false;

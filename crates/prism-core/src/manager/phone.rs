@@ -120,6 +120,54 @@ impl Core {
         Ok(format!("Baixando: {}", items.first().map(|i| i.file_name.as_str()).unwrap_or("")))
     }
 
+    /// The most recent downloads with live progress (the phone's page and the iPhone app).
+    pub fn phone_items(&self) -> Vec<serde_json::Value> {
+        let core = self;
+        let (mut list, live): (Vec<DownloadItem>, std::collections::HashMap<String, crate::model::Progress>) = {
+            let st = core.0.state.lock();
+            let list = st.items.values().filter(|i| !i.trashed).cloned().collect();
+            let live = st
+                .jobs
+                .iter()
+                .filter_map(|(id, j)| st.items.get(id).map(|i| (id.clone(), j.progress(i))))
+                .collect();
+            (list, live)
+        };
+        list.sort_by(|a, b| b.added_at.cmp(&a.added_at));
+        list.truncate(40);
+        let out: Vec<serde_json::Value> = list
+            .iter()
+            .map(|i| {
+                let p = live.get(&i.id);
+                let downloaded = p.map(|p| p.downloaded).unwrap_or(i.downloaded);
+                let size = p.and_then(|p| p.size).or(i.size);
+                let status = p.map(|p| p.status).unwrap_or(i.status);
+                serde_json::json!({
+                    "id": i.id,
+                    "name": i.file_name,
+                    "status": status_word(status),
+                    "active": status.is_active(),
+                    "paused": matches!(status, Status::Paused | Status::Idle | Status::Failed),
+                    "done": status == Status::Completed,
+                    "downloaded": downloaded,
+                    "size": size,
+                    "speed": p.map(|p| p.speed).unwrap_or(0),
+                    "eta": p.and_then(|p| p.eta_secs),
+                    "file": status == Status::Completed && i.path().is_file(),
+                    "torrent": i.kind == crate::model::ItemKind::Torrent,
+                    "error": i.error.clone(),
+                })
+            })
+            .collect();
+        out
+    }
+
+    /// Video pages (YouTube, Instagram…) need yt-dlp, which only the computer has.
+    pub fn link_needs_computer(link: &str) -> bool {
+        let link = crate::clipboard::telegram_post_url(link).unwrap_or_else(|| link.to_string());
+        hosters::detect(&link).is_none() && is_video_page(&link)
+    }
+
     fn phone_allowed(&self, token: &str) -> bool {
         let s = self.settings();
         s.phone.enabled && !s.phone.token.is_empty() && s.phone.token == token
@@ -325,41 +373,7 @@ async fn items(State(core): State<Core>, Path(token): Path<String>) -> Response 
     if !core.phone_allowed(&token) {
         return denied();
     }
-    let (mut list, live): (Vec<DownloadItem>, std::collections::HashMap<String, crate::model::Progress>) = {
-        let st = core.0.state.lock();
-        let list = st.items.values().filter(|i| !i.trashed).cloned().collect();
-        let live = st
-            .jobs
-            .iter()
-            .filter_map(|(id, j)| st.items.get(id).map(|i| (id.clone(), j.progress(i))))
-            .collect();
-        (list, live)
-    };
-    list.sort_by(|a, b| b.added_at.cmp(&a.added_at));
-    list.truncate(40);
-    let out: Vec<serde_json::Value> = list
-        .iter()
-        .map(|i| {
-            let p = live.get(&i.id);
-            let downloaded = p.map(|p| p.downloaded).unwrap_or(i.downloaded);
-            let size = p.and_then(|p| p.size).or(i.size);
-            let status = p.map(|p| p.status).unwrap_or(i.status);
-            serde_json::json!({
-                "id": i.id,
-                "name": i.file_name,
-                "status": status_word(status),
-                "active": status.is_active(),
-                "paused": matches!(status, Status::Paused | Status::Idle | Status::Failed),
-                "done": status == Status::Completed,
-                "downloaded": downloaded,
-                "size": size,
-                "speed": p.map(|p| p.speed).unwrap_or(0),
-                "eta": p.and_then(|p| p.eta_secs),
-                "file": status == Status::Completed && i.path().is_file(),
-            })
-        })
-        .collect();
-    Json(out).into_response()
+    Json(core.phone_items()).into_response()
 }
 
 async fn item_action(State(core): State<Core>, Path((token, id, action)): Path<(String, String, String)>) -> Response {
