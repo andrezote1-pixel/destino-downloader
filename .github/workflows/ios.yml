@@ -11,7 +11,7 @@ permissions:
 jobs:
   ipa:
     name: App para iPhone e iPad (.ipa)
-    runs-on: macos-26
+    runs-on: macos-26-intel  # os Macs ARM do GitHub estão sem vaga; Intel monta igual para o iPhone
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
