@@ -1,0 +1,68 @@
+# Destino para iPhone — monta o app (.ipa sem assinatura) para instalar pelo SideStore ou AltStore,
+# que assinam com o seu Apple ID. Roda junto com o instalador do Windows (montar.yml) ou à mão.
+name: iPhone
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  ipa:
+    name: App para iPhone (.ipa)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Xcode mais novo
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+          xcodebuild -version
+      - name: Ferramentas (XcodeGen)
+        run: brew install xcodegen
+      - name: Dependências
+        run: npm ci --prefix mobile
+      - name: Ícones
+        working-directory: mobile
+        run: npx tauri icon src-tauri/icons/icon.png
+      - name: Projeto do Xcode
+        working-directory: mobile
+        run: npx tauri ios init --ci
+      - name: Compilar (sem assinatura)
+        working-directory: mobile
+        run: npx tauri ios build --no-sign --ci
+      - name: Montar o .ipa
+        id: ipa
+        run: |
+          set -e
+          VER=$(node -p "require('./mobile/src-tauri/tauri.conf.json').version")
+          APP=$(find mobile/src-tauri/gen/apple/build -type d -name "*.app" -path "*Products/Applications*" | head -1)
+          echo "app: $APP"
+          test -n "$APP"
+          mkdir -p out/Payload
+          cp -R "$APP" out/Payload/
+          (cd out && zip -qry "Destino-iPhone-$VER.ipa" Payload)
+          ls -la out
+          echo "ver=$VER" >> "$GITHUB_OUTPUT"
+      - name: Guardar o .ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: Destino-iPhone
+          path: out/*.ipa
+          if-no-files-found: error
+      - name: Publicar (sem mexer na atualização do Windows)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: iphone-v${{ steps.ipa.outputs.ver }}
+          name: Destino para iPhone ${{ steps.ipa.outputs.ver }}
+          body: |
+            App do Destino para iPhone. Instale pelo SideStore ou AltStore (eles assinam com o seu Apple ID; renove a cada 7 dias).
+          make_latest: false
+          prerelease: true
+          files: out/*.ipa
