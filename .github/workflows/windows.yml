@@ -28,6 +28,14 @@ jobs:
           node-version: 24
       - name: Testes em Rust
         run: cargo test -p prism-core -p prism-engine -p prism-native-host --lib
+      - name: Teste da legenda por IA (modelo pequeno de verdade)
+        continue-on-error: true
+        run: |
+          which ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+          mkdir -p /tmp/w
+          curl -sSL -o /tmp/w/ggml-tiny.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.bin
+          curl -sSL -o /tmp/w/jfk.wav https://raw.githubusercontent.com/ggml-org/whisper.cpp/master/samples/jfk.wav
+          DESTINO_WHISPER_MODEL=/tmp/w/ggml-tiny.bin DESTINO_WHISPER_WAV=/tmp/w/jfk.wav DESTINO_WHISPER_EXPECT=1 cargo test -p prism-core --lib transcribe -- --nocapture
       - name: Testes do torrent (assistir enquanto baixa)
         continue-on-error: true
         run: cargo test -p prism-torrent --test layout
@@ -65,6 +73,14 @@ jobs:
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+          # A legenda por IA (whisper.cpp embutido) roda em qualquer processador com AVX2,
+          # não só no do servidor que compila.
+          GGML_NATIVE: "OFF"
+          GGML_AVX: "ON"
+          GGML_AVX2: "ON"
+          GGML_FMA: "ON"
+          GGML_F16C: "ON"
+          LIBCLANG_PATH: 'C:\Program Files\LLVM\bin'
         run: npx tauri build --target x86_64-pc-windows-msvc --bundles nsis
       - name: Versão do programa
         id: ver
