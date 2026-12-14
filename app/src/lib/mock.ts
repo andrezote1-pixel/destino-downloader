@@ -186,9 +186,9 @@ const settings: Settings = {
   huggingFace: { endpoint: "", token: "", folder: "" },
   shortcuts: {},
   // The demo bootstrap version: "What's new" opens with ?sheet=whatsnew, or by itself with ?lastseen=1.0.9 (an update).
-  torrent: { uploadLimit: 0, seed: true, seedRatio: 1, seedMinutes: 0, sequential: false },
+  torrent: { uploadLimit: 0, seed: true, seedRatio: 1, seedMinutes: 0, sequential: false, autoTrackers: true },
   extract: { auto: true, deleteArchives: false, passwordsBlob: "" },
-  subtitles: { video: true, lyrics: true, lyricsDefault: false, musicTags: true, films: true, opensubtitlesKey: "", opensubtitlesUser: "", opensubtitlesPasswordBlob: "" },
+  subtitles: { video: true, lyrics: true, lyricsDefault: false, musicTags: true, films: true, opensubtitlesKey: "", opensubtitlesUser: "", opensubtitlesPasswordBlob: "", ai: true, aiModel: "small" },
   lastSeenVersion: (typeof location === "undefined" ? null : new URLSearchParams(location.search).get("lastseen")) ?? "1.2.11",
   onboardingDone: typeof location === "undefined" || !new URLSearchParams(location.search).has("onboarding"),
 };
@@ -1108,6 +1108,10 @@ const commands: Record<string, (args: Record<string, unknown>) => unknown> = {
     qrSvg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 29 29" width="240" height="240"><rect width="29" height="29" fill="#fff"/>${Array.from({ length: 140 }, (_, i) => `<rect x="${(i * 7) % 25 + 2}" y="${Math.floor((i * 7) / 25) % 25 + 2}" width="1" height="1"/>`).join("")}<rect x="2" y="2" width="7" height="7" fill="none" stroke="#000"/><rect x="20" y="2" width="7" height="7" fill="none" stroke="#000"/><rect x="2" y="20" width="7" height="7" fill="none" stroke="#000"/></svg>`,
   }),
   open_share: () => undefined,
+  phone_link: () => ({ url: "http://192.168.0.12:47811/m/9f2c41d07a", addUrl: "http://192.168.0.12:47811/m/9f2c41d07a/add?url=", qrSvg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 29 29"><rect width="29" height="29" fill="#fff"/>${Array.from({ length: 160 }, (_, i) => `<rect x="${(i * 11) % 25 + 2}" y="${Math.floor((i * 11) / 25) % 25 + 2}" width="1" height="1"/>`).join("")}</svg>` }),
+  phone_new_address: () => ({ url: "http://192.168.0.12:47811/m/77ab01e3c4", addUrl: "http://192.168.0.12:47811/m/77ab01e3c4/add?url=", qrSvg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 29 29"><rect width="29" height="29" fill="#fff"/></svg>` }),
+  phone_off: () => undefined,
+  ai_transcribe: () => undefined,
   item_details: ({ id }) => details(id as string),
   grabber_projects: () => grabberProjects,
   next_schedule_runs: () => [["night", "2026-10-15 02:00"]],

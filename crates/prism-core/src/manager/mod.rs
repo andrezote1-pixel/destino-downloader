@@ -14,6 +14,10 @@ mod peek;
 mod queues;
 mod destino;
 mod convert;
+mod trackers;
+mod hosted;
+mod phone;
+mod ai_subtitles;
 mod subtitles;
 mod music;
 
@@ -27,6 +31,7 @@ pub(crate) use jobs::{engine_config, http_preference, proxy_for};
 pub use peek::{PeekProblem, ZipFile};
 pub use destino::LinkCheck;
 pub use convert::ShareLink;
+pub use phone::PhoneLink;
 
 use crate::categories;
 use crate::db::Db;
@@ -329,6 +334,8 @@ impl Core {
         tokio::spawn(async move { c.sync_ffmpeg_path().await });
         let c = core.clone();
         tokio::spawn(async move { c.remove_deleted_files().await });
+        core.keep_trackers_fresh();
+        core.phone_on_start();
         // "Remove finished downloads from the list after…" (#224): a minute after start (the
         // window and the list come first), then every hour. Changing the setting runs it at once.
         let weak = Arc::downgrade(&core.0);
@@ -458,7 +465,7 @@ impl Core {
         self.0.video.set_options(jobs::video_options(&s));
         if let Some(t) = self.0.torrent.get() {
             t.set_limits(global, upload_limit(&s, global));
-            t.set_extra_trackers(s.connection.extra_trackers());
+            t.set_extra_trackers(self.torrent_extra_trackers());
         }
     }
 
@@ -1241,7 +1248,7 @@ impl Core {
             0
         };
         engine.set_limits(global, upload_limit(&s, global));
-        engine.set_extra_trackers(s.connection.extra_trackers());
+        engine.set_extra_trackers(self.torrent_extra_trackers());
         Ok(engine)
     }
 

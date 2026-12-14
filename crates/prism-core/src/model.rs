@@ -209,6 +209,9 @@ pub struct ItemExtra {
     /// converted file.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub convert: Option<ConvertState>,
+    /// Mega: the file's key (hex); the download is decrypted once finished, then this clears.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mega: Option<String>,
 }
 
 /// Destino: converting a download (PDF → Word, a book for the iPad…).
@@ -299,9 +302,13 @@ pub struct SubtitleState {
     pub kind: String,
     /// Files saved (one per video in a torrent).
     pub files: Vec<PathBuf>,
-    /// Where it came from (`LRCLIB`, `OpenSubtitles`, `Podnapisi`).
+    /// Where it came from (`LRCLIB`, `OpenSubtitles`, `Podnapisi`, `IA`).
     pub source: Option<String>,
     pub error: Option<String>,
+    /// Destino's AI subtitles: how far it is (0–100) while `model` (downloading the voice
+    /// model, the first time) or `transcribing`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub progress: Option<u8>,
 }
 
 /// Destino: where unpacking a finished archive stands.

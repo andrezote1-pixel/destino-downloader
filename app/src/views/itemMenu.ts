@@ -5,7 +5,7 @@ import { api } from "../lib/api";
 import { t } from "../lib/i18n";
 import { GIF_MAX_SECONDS, PRESETS, presetLabel, quickTargets, TARGET_NAMES } from "../lib/media";
 import { convertOptions, isIpadReady } from "../lib/convert";
-import { canFindSubtitle, canPause, canResume, canWatch, displayName } from "../lib/present";
+import { canFindSubtitle, canUseAi, canPause, canResume, canWatch, displayName } from "../lib/present";
 import type { PostAction } from "../lib/types";
 import { useApp } from "../lib/store";
 import { mediaPath, openTools, quickConvert } from "../lib/tools";
@@ -120,9 +120,17 @@ export function itemMenu(ids: string[]): MenuEntry[] {
     doneOne && isIpadReady(doneOne.fileName)
       ? [{ label: t("Send to the iPad (Books app)"), icon: "upload" as const, onSelect: () => void attempt(api.openShare(doneOne.id), t("Could not open the window")) }]
       : [];
+  const aiEntries: MenuEntry[] =
+    doneOne && canUseAi(doneOne)
+      ? [
+          { label: t("Make a subtitle with AI"), icon: "subtitle" as const, onSelect: () => void attempt(api.aiTranscribe(doneOne.id, false), t("Could not start the AI")) },
+          { label: t("Transcribe to text (AI)"), icon: "subtitle" as const, onSelect: () => void attempt(api.aiTranscribe(doneOne.id, true), t("Could not start the AI")) },
+        ]
+      : [];
   const destino: MenuEntry[] = [
     ...convertEntries,
     ...ipadEntry,
+    ...aiEntries,
     ...(one && canWatch(one) ? [{ label: t("Watch now"), icon: "play" as const, onSelect: () => void actions.watch(one.id) }] : []),
     ...(one && canFindSubtitle(one)
       ? [

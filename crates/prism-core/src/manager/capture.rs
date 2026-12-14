@@ -57,6 +57,8 @@ pub struct NewItem {
     pub audio_track: Option<crate::model::AudioTrack>,
     /// Destino: convert once downloaded (the format picked in the download window).
     pub convert: Option<crate::model::ConvertState>,
+    /// Destino: a Mega file's key (hex): the download is decrypted once it finishes.
+    pub mega: Option<String>,
 }
 
 pub(crate) struct PendingCapture {
@@ -422,6 +424,7 @@ impl Core {
                 package: n.package.clone(),
                 audio_track: n.audio_track.clone(),
                 convert: n.convert.clone(),
+                mega: n.mega.clone(),
                 // Settings › Downloads › Torrent: new torrents in order (to watch them early).
                 sequential: kind == ItemKind::Torrent && settings.torrent.sequential,
                 ..Default::default()
@@ -504,6 +507,21 @@ impl Core {
                 }
                 _ => {}
             }
+        }
+        // Destino: a link to a file-sharing site (Google Drive, MediaFire, Mega…) opens the
+        // file behind the page, or the list of a shared folder's files.
+        if n.kind.is_none()
+            && is_get(&n)
+            && let Some(link) = crate::hosters::detect(&n.url)
+        {
+            let url = n.url.clone();
+            self.open_hosted(link, n, source);
+            return CaptureInfo {
+                id: new_id(),
+                source,
+                url,
+                ..Default::default()
+            };
         }
         // A typed or copied link to a video page (YouTube, Vimeo, ...) gets the quality
         // picker instead of the plain file dialog, like IDM's video panel.
@@ -821,6 +839,27 @@ impl Core {
         &self,
         title: String,
         page_url: Option<String>,
+        entries: Vec<BatchEntry>,
+    ) -> BatchInfo {
+        // Destino: links to file-sharing pages become their files first (in the background).
+        if entries.iter().any(|e| e.mega.is_none() && crate::hosters::detect(&e.url).is_some()) {
+            let info = BatchInfo { id: new_id(), title: title.clone(), page_url: page_url.clone(), entries: Vec::new() };
+            let core = self.clone();
+            let id = info.id.clone();
+            tokio::spawn(async move {
+                let entries = core.expand_hosted(entries).await;
+                core.open_batch_with_id(id, title, page_url, entries);
+            });
+            return info;
+        }
+        self.open_batch_with_id(new_id(), title, page_url, entries)
+    }
+
+    fn open_batch_with_id(
+        &self,
+        id: String,
+        title: String,
+        page_url: Option<String>,
         mut entries: Vec<BatchEntry>,
     ) -> BatchInfo {
         {
@@ -837,7 +876,7 @@ impl Core {
         let mut seen = std::collections::HashSet::new();
         entries.retain(|e| seen.insert(e.url.clone()));
         let info = BatchInfo {
-            id: new_id(),
+            id,
             title,
             page_url,
             entries,
@@ -916,6 +955,7 @@ impl Core {
                     size: e.size,
                     conflict: Some(ConflictAction::Rename),
                     package,
+                    mega: e.mega.clone(),
                     ..Default::default()
                 }
             })
@@ -1707,6 +1747,7 @@ impl Core {
                                     text: str_of("text"),
                                     category: String::new(),
                                     url,
+                                    mega: None,
                                 })
                             })
                             .collect()

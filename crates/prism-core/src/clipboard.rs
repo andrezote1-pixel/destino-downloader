@@ -21,7 +21,7 @@ pub fn extract_urls(text: &str, extensions: &[String]) -> Vec<String> {
             || token.starts_with("ftp://"))
             && url::Url::parse(token).is_ok()
         {
-            if is_youtube_video(token) || is_telegram_post(token) {
+            if is_youtube_video(token) || is_telegram_post(token) || crate::hosters::detect(token).is_some() {
                 out.push(token.to_string());
                 if out.len() >= 200 {
                     break;
@@ -292,6 +292,10 @@ mod tests {
     fn a_copied_telegram_post_link_is_taken() {
         let exts = vec!["zip".to_string()];
         for link in ["https://t.me/canalpublico/1234", "https://t.me/s/canalpublico/1234", "https://telegram.me/canal_2/9?single"] {
+            assert_eq!(extract_urls(link, &exts), vec![link], "{link}");
+        }
+        // Destino: links to file-sharing sites too.
+        for link in ["https://drive.google.com/file/d/1KSic4sXyF3hTgQbGijMpa3D3TGJUU097/view?usp=sharing", "https://mega.nz/file/AbCdEfGh#KEYkeyKEY", "https://www.mediafire.com/file/78hr88aajwcde2q/apostila.pdf/file"] {
             assert_eq!(extract_urls(link, &exts), vec![link], "{link}");
         }
         assert_eq!(telegram_post_url("https://t.me/s/canalpublico/1234").as_deref(), Some("https://t.me/canalpublico/1234"));

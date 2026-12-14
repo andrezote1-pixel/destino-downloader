@@ -8,6 +8,7 @@ export type Route =
   | { name: "addurl" }
   | { name: "mini" }
   | { name: "dropzone" }
+  | { name: "phone" }
   | { name: "capture"; id: string }
   | { name: "batch"; id: string }
   | { name: "video"; id: string }
@@ -29,6 +30,7 @@ export function parseRoute(hash: string): Route {
     case "addurl":
     case "mini":
     case "dropzone":
+    case "phone":
       return { name: kind };
     case "torrent":
       return arg ? { name: "torrent", source: hexDecode(arg) } : { name: "main" };

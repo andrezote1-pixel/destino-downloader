@@ -181,6 +181,7 @@ function menuEntries(id: MenuId): MenuEntry[] {
         { label: t("Convert…"), icon: "convert", onSelect: () => openTools({ tab: "convert", paths: selectedMediaPaths() }) },
         { label: t("Make smaller…"), icon: "shrink", onSelect: () => openTools({ tab: "shrink", paths: selectedMediaPaths() }) },
         { label: t("AI models (Hugging Face)…"), icon: "model", onSelect: () => void attempt(api.openWindow("model")) },
+        { label: t("Phone (send links from the iPhone)…"), icon: "phone", onSelect: () => void attempt(api.openWindow("phone")) },
         { separator: true },
         { separator: true },
         { label: t("Compact rows"), checked: s?.appearance.density === "compact", onSelect: () => void patchSettings({ appearance: { density: s?.appearance.density === "compact" ? "comfortable" : "compact" } }) },

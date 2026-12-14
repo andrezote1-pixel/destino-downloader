@@ -10,6 +10,8 @@ pub mod archive;
 pub mod categories;
 pub mod clipboard;
 pub mod convert;
+pub mod hosters;
+pub mod transcribe;
 pub mod db;
 pub mod events;
 pub mod grabber;

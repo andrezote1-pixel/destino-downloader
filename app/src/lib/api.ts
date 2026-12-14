@@ -17,6 +17,7 @@ import type {
   PostAction,
   Queue,
   ShareLink,
+  PhoneLink,
   Settings,
   Statistics,
   SniffedStream,
@@ -230,6 +231,10 @@ export const api = {
   convertItem: (id: string, to: string, ipad: boolean) => invoke<void>("convert_item", { id, to, ipad }),
   shareBook: (id: string) => invoke<ShareLink>("share_book", { id }),
   openShare: (id: string) => invoke<void>("open_share", { id }),
+  phoneLink: () => invoke<PhoneLink>("phone_link"),
+  phoneNewAddress: () => invoke<PhoneLink>("phone_new_address"),
+  phoneOff: () => invoke<void>("phone_off"),
+  aiTranscribe: (id: string, text: boolean) => invoke<void>("ai_transcribe", { id, text }),
   setOpenSubtitlesPassword: (password: string) => invoke<void>("set_opensubtitles_password", { password }),
   cancelBatch: (id: string) => invoke<void>("cancel_batch", { id }),
 

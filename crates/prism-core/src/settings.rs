@@ -31,12 +31,23 @@ pub struct Settings {
     pub extract: ExtractSettings,
     /// Destino: subtitles in Brazilian Portuguese (videos, music videos, films).
     pub subtitles: SubtitleSettings,
+    /// Destino: sending links from the phone (a page on the home Wi-Fi).
+    pub phone: PhoneSettings,
     pub shortcuts: BTreeMap<String, String>,
     pub onboarding_done: bool,
     /// The app version whose "What's new" the user has seen ("" before 1.1.0).
     pub last_seen_version: String,
     /// Destino: one-time adjustments already applied to settings saved by older versions.
     pub destino_adjusted: u32,
+}
+
+/// Destino: the phone's page (send links, follow downloads) on the home network.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+#[serde(default, rename_all = "camelCase")]
+pub struct PhoneSettings {
+    pub enabled: bool,
+    /// The secret part of the page's address (a new one locks out the old address).
+    pub token: String,
 }
 
 /// Destino: the adjustments in [`Settings::adjust_for_destino`] (bump it to add another).
@@ -76,6 +87,8 @@ pub struct TorrentSettings {
     pub seed_minutes: u32,
     /// New torrents download their pieces in order (to watch while downloading).
     pub sequential: bool,
+    /// Add the community's list of working trackers (refreshed once a day) to every torrent.
+    pub auto_trackers: bool,
 }
 
 impl Default for TorrentSettings {
@@ -86,6 +99,7 @@ impl Default for TorrentSettings {
             seed_ratio: 1.0,
             seed_minutes: 0,
             sequential: false,
+            auto_trackers: true,
         }
     }
 }
@@ -115,6 +129,11 @@ pub struct SubtitleSettings {
     /// Its password, protected for this Windows user (DPAPI), hex. See
     /// `Core::set_opensubtitles_password`.
     pub opensubtitles_password_blob: String,
+    /// A site's video that came without any subtitle: Destino makes one with AI (built in,
+    /// in the language spoken).
+    pub ai: bool,
+    /// The voice model: `base` (fast), `small` (good), `turbo` (best, slower).
+    pub ai_model: String,
 }
 
 impl Default for SubtitleSettings {
@@ -127,6 +146,8 @@ impl Default for SubtitleSettings {
             films: true,
             opensubtitles_key: String::new(),
             opensubtitles_user: String::new(),
+            ai: true,
+            ai_model: "small".into(),
             opensubtitles_password_blob: String::new(),
         }
     }

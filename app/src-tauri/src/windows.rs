@@ -60,6 +60,7 @@ fn spec(kind: &str) -> Spec {
         },
         "addurl" => s(600.0, 300.0, true, false, "Adicionar link"),
         "share" => s(440.0, 560.0, true, false, "Mandar para o iPad"),
+        "phone" => s(560.0, 640.0, true, false, "Celular"),
         "mini" => s(360.0, 220.0, true, false, "Destino Downloader — Mini"),
         "dropzone" => s(
             112.0,

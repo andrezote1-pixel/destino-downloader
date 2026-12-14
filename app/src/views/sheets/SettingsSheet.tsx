@@ -514,6 +514,7 @@ function SectionBody({ id, s }: { id: string; s: Settings }) {
               </Row>
             </>
           )}
+          <Toggle title={t("Up-to-date tracker list")} hint={t("Adds the trackers that are working today (community list, refreshed once a day): stalled torrents find people faster")} value={tor.autoTrackers ?? true} onChange={(v) => save({ torrent: { autoTrackers: v } })} />
           <Toggle title={t("New torrents download in order")} hint={t("So a video can be watched while it downloads (it can be a little slower)")} value={tor.sequential} onChange={(v) => save({ torrent: { sequential: v } })} />
         </Group>
       );
@@ -982,6 +983,21 @@ function Subtitles({ s }: { s: Settings }) {
         <Toggle title={t("Songs: cover, artist, album and year")} hint={t("Looked up in iTunes and Deezer (free): album cover, artist, title, album, year, track and genre inside the file, named “Artist - Song”. Not found: the file stays as it came.")} value={x.musicTags ?? true} onChange={(v) => save({ subtitles: { musicTags: v } })} />
         <Toggle title={t("Lyrics ticked by default")} hint={t("“Include the lyrics” in the video window starts ticked. The lyrics go inside the MP3/M4A and next to it (.lrc), or next to a music video (.srt).")} value={x.lyricsDefault ?? false} onChange={(v) => save({ subtitles: { lyricsDefault: v } })} />
         <Toggle title={t("Films and series: Portuguese subtitle")} hint={t("When a video file finishes (link or torrent), a Brazilian Portuguese subtitle is saved next to it as .pt-BR.srt; players load it by themselves")} value={x.films} onChange={(v) => save({ subtitles: { films: v } })} />
+      </Group>
+      <Group title={t("Subtitles made by AI (inside Destino)")}>
+        <Toggle title={t("Videos without a subtitle: make one with AI")} hint={t("Instagram, classes and other videos that came without any subtitle get one in the language spoken (.srt next to the video). It runs on this computer, with no other program; the voice model is downloaded once.")} value={x.ai ?? true} onChange={(v) => save({ subtitles: { ai: v } })} />
+        <Row title={t("Voice model")} hint={t("Faster or more accurate. Changing it downloads the other model the next time.")}>
+          <Select
+            label={t("Voice model")}
+            value={x.aiModel ?? "small"}
+            onChange={(v) => save({ subtitles: { aiModel: v } })}
+            options={[
+              { value: "base", label: t("Fast (150 MB)") },
+              { value: "small", label: t("Good (490 MB)") },
+              { value: "turbo", label: t("Best (570 MB, slower)") },
+            ]}
+          />
+        </Row>
       </Group>
       <Group title={t("OpenSubtitles (the biggest subtitle site)")}>
         <Row

@@ -86,6 +86,20 @@ impl Core {
     /// Called once a download finished well: unpacks it if it's an archive, then runs its
     /// finish action (after unpacking, so the computer doesn't shut down halfway).
     pub(crate) fn after_finished(&self, item: &DownloadItem) {
+        // Mega: the file comes encrypted; decrypted first, then the rest.
+        if item.extra.mega.is_some() {
+            let core = self.clone();
+            let id = item.id.clone();
+            tokio::spawn(async move {
+                core.decrypt_mega(&id).await;
+                if let Some(item) = core.item(&id)
+                    && item.extra.mega.is_none()
+                {
+                    core.after_finished(&item);
+                }
+            });
+            return;
+        }
         // Instagram/Facebook: the sound came apart; the rest waits for it to be joined.
         if self.join_audio_later(item) {
             return;

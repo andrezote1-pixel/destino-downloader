@@ -94,6 +94,12 @@ export interface ConvertState {
   original?: string | null;
 }
 
+export interface PhoneLink {
+  url: string;
+  qrSvg: string;
+  addUrl: string;
+}
+
 export interface ShareLink {
   url: string;
   qrSvg: string;
@@ -112,11 +118,13 @@ export interface TagState {
 }
 
 export interface SubtitleState {
-  state: "searching" | "done" | "none" | "nokey" | "failed";
-  kind: "lyrics" | "subtitle";
+  state: "searching" | "done" | "none" | "nokey" | "failed" | "waiting" | "model" | "transcribing";
+  kind: "lyrics" | "subtitle" | "ai";
   files: string[];
   source?: string | null;
   error?: string | null;
+  /** AI subtitles: 0–100 while downloading the model or transcribing. */
+  progress?: number | null;
 }
 
 export interface ExtractState {
@@ -466,6 +474,7 @@ export interface Settings {
     seedMinutes: number;
     /** New torrents download in order. */
     sequential: boolean;
+    autoTrackers?: boolean;
   };
   /** Destino: Brazilian Portuguese subtitles and lyrics. */
   subtitles: {
@@ -479,6 +488,10 @@ export interface Settings {
     opensubtitlesKey: string;
     opensubtitlesUser: string;
     opensubtitlesPasswordBlob: string;
+    /** A site's video without any subtitle gets one made by the built-in AI. */
+    ai?: boolean;
+    /** The voice model: base, small or turbo. */
+    aiModel?: string;
   };
   /** Destino: unpacking finished archives. */
   extract: {

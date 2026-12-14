@@ -94,6 +94,7 @@ export const ICONS: Readonly<Record<IconName, readonly IconNode[]>> = {
   "options": [["path", {"d": "M4 7h9M17 7h3M4 17h3M11 17h9"}], ["circle", {"cx": 15, "cy": 7, "r": 2}], ["circle", {"cx": 9, "cy": 17, "r": 2}]],
   "other": [["circle", {"cx": 8, "cy": 8, "r": 3.75}], ["rect", {"x": 13, "y": 13, "width": 7, "height": 7, "rx": 1.75}], ["path", {"d": "M15.81 4.66A0.8 0.8 0 0 1 17.19 4.66L19.78 9.04A0.8 0.8 0 0 1 19.1 10.25L13.9 10.25A0.8 0.8 0 0 1 13.22 9.04Z"}], ["path", {"d": "M4.5 16.5h7M8 13v7"}]],
   "pause": [["rect", {"x": 6.25, "y": 5, "width": 4, "height": 14, "rx": 1.25}], ["rect", {"x": 13.75, "y": 5, "width": 4, "height": 14, "rx": 1.25}]],
+  "phone": [["rect", {"x": 6.5, "y": 2.5, "width": 11, "height": 19, "rx": 2.75}], ["path", {"d": "M10.5 18.5h3"}]],
   "picture-in-picture": [["rect", {"x": 3, "y": 5, "width": 18, "height": 14, "rx": 2.5}], ["rect", {"x": 11.5, "y": 11, "width": 6.5, "height": 5, "rx": 1}]],
   "pin": [["path", {"d": "M9 3.5h6M10 3.5v6L7 13h10l-3-3.5v-6M12 13v7.5"}]],
   "pipette": [["path", {"d": "M14.5 6.5 17.5 9.5"}], ["path", {"d": "M16 5a2.1 2.1 0 0 1 3 3l-1.5 1.5-3-3z"}], ["path", {"d": "M14.5 9.5 7 17l-3 1 1-3 7.5-7.5"}]],

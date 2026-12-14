@@ -472,7 +472,7 @@ impl Core {
                             std::fs::write(&p, b).ok().map(|_| p)
                         })
                     };
-                    SubtitleState { state: "done".into(), kind: "lyrics".into(), files: out.into_iter().collect(), source: Some("LRCLIB".into()), error: None }
+                    SubtitleState { state: "done".into(), kind: "lyrics".into(), files: out.into_iter().collect(), source: Some("LRCLIB".into()), error: None, progress: None }
                 }
                 None => SubtitleState { state: "none".into(), kind: "lyrics".into(), ..Default::default() },
             };

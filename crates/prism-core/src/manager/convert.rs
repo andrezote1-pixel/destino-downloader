@@ -192,7 +192,7 @@ impl Core {
         })
     }
 
-    async fn share_server(&self) -> Result<u16> {
+    pub(crate) async fn share_server(&self) -> Result<u16> {
         let core = self.clone();
         let port = self
             .0
@@ -208,6 +208,7 @@ impl Core {
                 let app = axum::Router::new()
                     .route("/l/{token}", axum::routing::get(share_page))
                     .route("/l/{token}/{*name}", axum::routing::get(share_file))
+                    .merge(super::phone::routes())
                     .with_state(core);
                 tokio::spawn(async move {
                     if let Err(e) = axum::serve(listener, app).await {
@@ -312,20 +313,20 @@ fn human_size(b: u64) -> String {
 }
 
 /// The computer's address on the local network (the one it reaches the internet through).
-fn lan_ip() -> Option<std::net::IpAddr> {
+pub(crate) fn lan_ip() -> Option<std::net::IpAddr> {
     let s = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
     s.connect("8.8.8.8:80").ok()?;
     let ip = s.local_addr().ok()?.ip();
     (!ip.is_loopback() && !ip.is_unspecified()).then_some(ip)
 }
 
-fn random_token() -> String {
+pub(crate) fn random_token() -> String {
     let mut b = [0u8; 12];
     let _ = getrandom::fill(&mut b);
     hex::encode(b)
 }
 
-fn qr_svg(url: &str) -> Result<String> {
+pub(crate) fn qr_svg(url: &str) -> Result<String> {
     let code = qrcode::QrCode::new(url.as_bytes()).map_err(|e| anyhow!("QR code: {e}"))?;
     Ok(code
         .render::<qrcode::render::svg::Color>()

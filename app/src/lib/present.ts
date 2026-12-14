@@ -326,6 +326,20 @@ export function afterPhrase(item: DownloadItem): string | null {
     }
   }
   const sub = item.extra?.subtitle;
+  if (sub?.kind === "ai") {
+    switch (sub.state) {
+      case "waiting":
+        return t("waiting to make the subtitle with AI");
+      case "model":
+        return t("downloading the AI voice model (first time) · {pct}%", { pct: sub.progress ?? 0 });
+      case "transcribing":
+        return t("making the subtitle with AI · {pct}%", { pct: sub.progress ?? 0 });
+      case "done":
+        return /\.txt$/i.test(sub.files[0] ?? "") ? t("transcript made by AI") : t("subtitle made by AI");
+      case "failed":
+        return t("the AI could not make the subtitle: {error}", { error: sub.error ?? "" });
+    }
+  }
   if (sub) {
     const lyrics = sub.kind === "lyrics";
     switch (sub.state) {
@@ -375,6 +389,11 @@ export function canFindSubtitle(item: DownloadItem): boolean {
   if (item.status !== "completed") return false;
   if (item.extra?.music) return true;
   return item.kind === "torrent" || /\.(mkv|mp4|avi|m4v|mov|wmv|ts|m2ts|mpg|mpeg|webm)$/i.test(item.fileName);
+}
+
+/** Destino: a finished video or audio the built-in AI can make a subtitle or transcript of. */
+export function canUseAi(item: DownloadItem): boolean {
+  return item.status === "completed" && item.kind !== "torrent" && /\.(mp4|m4v|mkv|webm|avi|mov|wmv|flv|ts|mpg|mpeg|3gp|mp3|m4a|aac|ogg|opus|wav|flac|wma)$/i.test(item.fileName);
 }
 
 /** Destino: whether a file can be watched in a player (video or audio). */

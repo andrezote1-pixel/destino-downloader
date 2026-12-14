@@ -150,11 +150,12 @@ impl Core {
             tokio::spawn(async move { core.music_finish(&item, &tag, lyrics).await });
             return true;
         }
+        if matches!(item.kind, ItemKind::Video | ItemKind::Hls | ItemKind::Dash) && !manual {
+            // A site's video: its subtitles came with it; none at all → AI (setting on).
+            return self.ai_subtitle_if_missing(item);
+        }
         if !manual && !settings.subtitles.films {
             return false;
-        }
-        if matches!(item.kind, ItemKind::Video | ItemKind::Hls | ItemKind::Dash) && !manual {
-            return false; // a site's video: its subtitles came with it
         }
         let min = if manual { 1 } else { 80 * 1024 * 1024 };
         let videos = film_files(&item.path(), min);
@@ -219,7 +220,7 @@ impl Core {
         if state == "done" && files.len() == 1 && manual {
             self.emit(CoreEvent::Notify { title: "Legenda baixada".into(), body: format!("{} ficou ao lado do vídeo.", files[0].file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()) });
         }
-        self.set_subtitle(&item.id, SubtitleState { state: state.into(), kind: "subtitle".into(), files, source, error });
+        self.set_subtitle(&item.id, SubtitleState { state: state.into(), kind: "subtitle".into(), files, source, error, progress: None });
     }
 
     /// Looks for the subtitle (or lyrics) of a finished download now (menu).

@@ -17,6 +17,7 @@ export const WINDOW_SIZES: Record<string, [number, number]> = {
   tools: [640, 600],
   addurl: [600, 300],
   share: [440, 560],
+  phone: [560, 640],
   mini: [360, 220],
   dropzone: [112, 112],
 };

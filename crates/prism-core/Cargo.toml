@@ -27,12 +27,17 @@ uuid = { workspace = true }
 regex = { workspace = true }
 sha2 = { workspace = true }
 rusqlite = { version = "0.40", features = ["bundled"] }
-axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "query"] }
 dirs = "7"
 scraper = "0.27"
 arboard = { version = "3.6", default-features = false }
 getrandom = "0.4"
 hex = "0.4"
+# Destino: Mega links (decrypting the file and its name).
+aes = "0.8"
+base64 = "0.22"
+# Destino: subtitles and transcripts made by AI inside the program (whisper.cpp).
+whisper-rs = "0.16"
 parking_lot = "0.12"
 fs4 = { version = "1.1", features = ["sync"] }
 encoding_rs = "0.8"

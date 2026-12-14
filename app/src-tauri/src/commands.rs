@@ -1226,3 +1226,26 @@ pub async fn share_book(core: State<'_, Core>, id: String) -> CmdResult<prism_co
 pub async fn open_share(app: AppHandle, id: String) -> CmdResult<()> {
     crate::windows::open(&app, "share", Some(&id)).map_err(err)
 }
+
+/// The phone's page (send links from the iPhone): turns it on and returns its address.
+#[tauri::command]
+pub async fn phone_link(core: State<'_, Core>) -> CmdResult<prism_core::manager::PhoneLink> {
+    core.phone_link().await.map_err(err)
+}
+
+/// A new secret address for the phone's page (the old one stops working).
+#[tauri::command]
+pub async fn phone_new_address(core: State<'_, Core>) -> CmdResult<prism_core::manager::PhoneLink> {
+    core.phone_new_address().await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn phone_off(core: State<'_, Core>) -> CmdResult<()> {
+    core.phone_off().map_err(err)
+}
+
+/// Destino: a subtitle (or, with `text`, the transcript) made by the built-in AI.
+#[tauri::command]
+pub async fn ai_transcribe(core: State<'_, Core>, id: String, text: bool) -> CmdResult<()> {
+    core.ai_transcribe_now(&id, text).map_err(err)
+}

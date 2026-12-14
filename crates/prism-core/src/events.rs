@@ -58,6 +58,9 @@ pub struct BatchEntry {
     pub category: String,
     pub referer: Option<String>,
     pub text: Option<String>,
+    /// Destino: a Mega file's key (hex), to decrypt it once downloaded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mega: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
