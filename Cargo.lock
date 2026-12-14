@@ -1505,7 +1505,7 @@ dependencies = [
 
 [[package]]
 name = "destino-mobile"
-version = "1.4.3"
+version = "1.4.4"
 dependencies = [
  "anyhow",
  "prism-core",
@@ -3580,8 +3580,6 @@ dependencies = [
 [[package]]
 name = "librqbit-dualstack-sockets"
 version = "0.7.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f7189f1ff66ca75055137a38b062ba7df9691d071b7172e5090997c62eb4b4de"
 dependencies = [
  "axum",
  "backon",
@@ -4934,7 +4932,7 @@ dependencies = [
 
 [[package]]
 name = "prism-app"
-version = "1.4.3"
+version = "1.4.4"
 dependencies = [
  "anyhow",
  "arboard",
@@ -4970,7 +4968,7 @@ dependencies = [
 
 [[package]]
 name = "prism-core"
-version = "1.4.3"
+version = "1.4.4"
 dependencies = [
  "aes 0.8.4",
  "anyhow",
@@ -5020,7 +5018,7 @@ dependencies = [
 
 [[package]]
 name = "prism-engine"
-version = "1.4.3"
+version = "1.4.4"
 dependencies = [
  "aes 0.8.4",
  "base64 0.22.1",
@@ -5064,7 +5062,7 @@ dependencies = [
 
 [[package]]
 name = "prism-native-host"
-version = "1.4.3"
+version = "1.4.4"
 dependencies = [
  "getrandom 0.4.3",
  "serde",
@@ -5079,7 +5077,7 @@ dependencies = [
 
 [[package]]
 name = "prism-testserver"
-version = "1.4.3"
+version = "1.4.4"
 dependencies = [
  "aes 0.8.4",
  "base64 0.22.1",
@@ -5100,7 +5098,7 @@ dependencies = [
 
 [[package]]
 name = "prism-torrent"
-version = "1.4.3"
+version = "1.4.4"
 dependencies = [
  "anyhow",
  "bytes",
@@ -5115,7 +5113,7 @@ dependencies = [
 
 [[package]]
 name = "prism-video"
-version = "1.4.3"
+version = "1.4.4"
 dependencies = [
  "bytes",
  "chrono",
@@ -6792,7 +6790,7 @@ dependencies = [
 
 [[package]]
 name = "tauri-plugin-destino-ios"
-version = "1.4.3"
+version = "1.4.4"
 dependencies = [
  "serde",
  "serde_json",

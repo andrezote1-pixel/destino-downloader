@@ -353,6 +353,23 @@ mod imp {
     }
 }
 
+/// iPhone, iPad and other systems: no turning the device off or keeping it awake from here
+/// (the iPhone app keeps itself running while it downloads).
+#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
+mod imp {
+    use super::*;
+
+    pub fn power(_action: PowerAction) -> PResult<()> {
+        Err(PlatformError::Unsupported)
+    }
+
+    pub fn set_keep_awake(_on: bool) {}
+
+    pub fn schedule_wake(_unix_secs: i64) -> PResult<()> {
+        Err(PlatformError::Unsupported)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     #[test]

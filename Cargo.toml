@@ -12,10 +12,10 @@ members = [
   "mobile/plugin-ios",
 ]
 # Patched third-party crates (see their Cargo.toml), built as dependencies only.
-exclude = ["vendor/drag"]
+exclude = ["vendor/drag", "patches/librqbit-dualstack-sockets"]
 
 [workspace.package]
-version = "1.4.3"
+version = "1.4.4"
 edition = "2024"
 license = "MIT"
 authors = ["Prism contributors"]
@@ -57,5 +57,7 @@ opt-level = 3
 opt-level = 2
 
 [patch.crates-io]
+# iOS: no binding sockets to a device (the original only knew macOS, Windows and Linux).
+librqbit-dualstack-sockets = { path = "patches/librqbit-dualstack-sockets" }
 # Dragging files from network shares on Windows (#245): drag-rs pull request #101.
 drag = { path = "vendor/drag" }
