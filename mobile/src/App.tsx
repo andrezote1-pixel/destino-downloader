@@ -199,7 +199,7 @@ export default function App() {
             <button type="button" className="ghost wide" onClick={() => void openFiles()}>
               Abrir no Arquivos
             </button>
-            <p className="note">Deixe o Destino aberto enquanto baixa: o iPhone pausa os apps que ficam em segundo plano (torrents principalmente).</p>
+            <p className="note">Pode sair do app e bloquear a tela: o Destino continua baixando e mostra o progresso na tela bloqueada. Só não feche o app arrastando para cima.</p>
           </div>
         </>
       )}
