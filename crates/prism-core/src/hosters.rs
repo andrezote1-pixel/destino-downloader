@@ -68,8 +68,9 @@ pub fn detect(link: &str) -> Option<Link> {
     let query = |k: &str| u.query_pairs().find(|(q, _)| q == k).map(|(_, v)| v.into_owned());
     match host {
         "drive.google.com" | "docs.google.com" if seg(0) == "file" && seg(1) == "d" && is_id(seg(2)) => Some(Link::DriveFile(seg(2).into())),
+        // An address that already says "confirm" (Drive's own "download anyway") is the file.
         "drive.google.com" | "drive.usercontent.google.com" | "docs.google.com"
-            if matches!(seg(0), "uc" | "open" | "download") =>
+            if matches!(seg(0), "uc" | "open" | "download") && query("confirm").is_none() =>
         {
             query("id").filter(|i| is_id(i)).map(Link::DriveFile)
         }
@@ -195,7 +196,7 @@ async fn drive_file(c: &reqwest::Client, id: &str) -> Result<Found> {
     let resp = c.get(&first).send().await?;
     let status = resp.status();
     if resp.url().host_str().is_some_and(|h| h.contains("accounts.google")) {
-        bail!("o arquivo do Google Drive não está público (precisa entrar na conta)");
+        bail!("o arquivo do Google Drive é privado (só abre com a sua conta). Abri a página do arquivo no navegador: clique em Baixar lá e o Destino pega o download");
     }
     if status.as_u16() == 404 {
         bail!("o arquivo não existe mais no Google Drive");
@@ -788,4 +789,16 @@ mod tests {
         let link_key = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(&raw);
         assert_eq!(b64url(&link_key).unwrap(), raw);
     }
+
+    #[test]
+    fn drive_download_address_with_confirm_is_the_file_itself() {
+        // Drive's "download anyway" address (what the browser downloads) isn't resolved again.
+        assert!(detect("https://drive.usercontent.google.com/download?id=11o1gVMeI0tU2eOloMa09Rjtqyr78__YS&export=download&confirm=t&uuid=0418").is_none());
+        assert!(detect("https://drive.usercontent.google.com/download?id=11o1gVMeI0tU2eOloMa09Rjtqyr78__YS&export=download").is_some());
+        assert!(matches!(
+            detect("https://drive.google.com/file/d/11o1gVMeI0tU2eOloMa09Rjtqyr78__YS/view?usp=sharing"),
+            Some(Link::DriveFile(id)) if id == "11o1gVMeI0tU2eOloMa09Rjtqyr78__YS"
+        ));
+    }
+
 }

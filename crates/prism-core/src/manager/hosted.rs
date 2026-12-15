@@ -34,6 +34,14 @@ impl Core {
                 }
                 Err(e) => {
                     tracing::warn!(url = %n.url, "{site}: {e:#}");
+                    // A private Drive file opens only with the user's sign-in: its page goes to
+                    // the browser, where "Download" hands the file to Destino (with the sign-in).
+                    if let Link::DriveFile(id) = &link
+                        && source != CaptureSource::Browser
+                        && format!("{e:#}").contains("privado")
+                    {
+                        open_in_browser(&format!("https://drive.google.com/file/d/{id}/view"));
+                    }
                     core.emit(CoreEvent::Notify {
                         title: format!("Não deu para abrir o link do {site}"),
                         body: format!("{e:#}"),
@@ -91,5 +99,26 @@ fn entry_of(f: hosters::Found) -> BatchEntry {
         size: f.size,
         mega: f.mega_key,
         ..Default::default()
+    }
+}
+
+/// Opens an address in the default browser.
+fn open_in_browser(url: &str) {
+    #[cfg(windows)]
+    let r = {
+        use std::os::windows::process::CommandExt;
+        std::process::Command::new("rundll32")
+            .args(["url.dll,FileProtocolHandler", url])
+            .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
+            .spawn()
+    };
+    #[cfg(target_os = "macos")]
+    let r = std::process::Command::new("open").arg(url).spawn();
+    #[cfg(target_os = "linux")]
+    let r = std::process::Command::new("xdg-open").arg(url).spawn();
+    #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
+    let r: std::io::Result<()> = Ok(());
+    if let Err(e) = r {
+        tracing::warn!("could not open the browser: {e}");
     }
 }

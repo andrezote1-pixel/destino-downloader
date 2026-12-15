@@ -510,8 +510,15 @@ impl Core {
         }
         // Destino: a link to a file-sharing site (Google Drive, MediaFire, Mega…) opens the
         // file behind the page, or the list of a shared folder's files.
+        // Not when the link already gives the file itself (a download the browser hands over,
+        // with the user's sign-in: a private Drive file), nor for the file a page was already
+        // turned into (its page is the referer), which would go round in circles.
+        let gives_file = matches!(&probed, Some(Ok(p)) if p.mime.as_deref().is_some_and(|m| !m.starts_with("text/html")));
+        let resolved = n.referer.as_deref().is_some_and(|r| crate::hosters::detect(r).is_some());
         if n.kind.is_none()
             && is_get(&n)
+            && !gives_file
+            && !resolved
             && let Some(link) = crate::hosters::detect(&n.url)
         {
             let url = n.url.clone();

@@ -6,6 +6,8 @@ import { api, onCoreEvent } from "./api";
 import { parseHex, setCustomAccent } from "./color";
 import { customSoundFile, NATIVE_SOUNDS, soundFile } from "./sounds";
 import { applyZoom, uiZoom } from "./zoom";
+import { parseRoute } from "./route";
+import { toast } from "./ui";
 import type {
   Bootstrap,
   Category,
@@ -203,6 +205,13 @@ export function handleEvent(e: CoreEvent) {
       useApp.setState({
         postAction: { action: e.payload.action.type, deadline: Date.now() + e.payload.seconds * 1000 },
       });
+      break;
+    case "notify":
+      // Destino: messages like "couldn't open the Drive link" also appear in the window
+      // (Windows notifications are often off or hidden by Focus).
+      if (parseRoute(window.location.hash).name === "main") {
+        toast(e.payload.title, { kind: "error", body: e.payload.body, ms: 9000 });
+      }
       break;
     case "grabber":
       if (e.payload.event.type === "finished") {
