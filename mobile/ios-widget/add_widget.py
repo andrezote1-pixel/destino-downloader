@@ -21,6 +21,12 @@ app = targets[app_name]
 base = app.setdefault("settings", {}).setdefault("base", {})
 base["TARGETED_DEVICE_FAMILY"] = "1,2"  # iPhone and iPad
 base["IPHONEOS_DEPLOYMENT_TARGET"] = "16.1"
+# The engine has C++ inside (RAR support): link Apple's C++ library too.
+flags = base.get("OTHER_LDFLAGS", "$(inherited)")
+if isinstance(flags, list):
+    flags = " ".join(flags)
+if "-lc++" not in flags:
+    base["OTHER_LDFLAGS"] = f"{flags} -lc++".strip()
 
 ent = app.get("entitlements") or {"path": f"{app_name}/{app_name}.entitlements"}
 ent.setdefault("properties", {})["com.apple.security.application-groups"] = [GROUP]
