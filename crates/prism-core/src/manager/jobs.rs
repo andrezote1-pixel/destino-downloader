@@ -515,6 +515,20 @@ pub(crate) fn video_temp_dir(item: &DownloadItem) -> PathBuf {
         .join(format!(".prism-{}", &item.id[..item.id.len().min(12)]))
 }
 
+/// The size of a download that had already ended when the app closed, though the list still says
+/// it's being put together: the file has its final name and nothing of the work is left.
+pub(crate) fn finished_unnoticed(item: &DownloadItem) -> Option<u64> {
+    if item.trashed || item.status != Status::Processing || item.kind != ItemKind::Video {
+        return None;
+    }
+    if video_temp_dir(item).exists() {
+        return None;
+    }
+    // Its size differs a little from what was downloaded (video + audio + container).
+    let size = std::fs::metadata(item.path()).ok().filter(|m| m.is_file())?.len();
+    (size > 0).then_some(size)
+}
+
 /// Removes a video's work folder. Windows can hold a file in it for a moment after its stream
 /// is done (an antivirus scan, the search indexer), and a folder that stays shows up next to the
 /// video (#108): a few tries before giving up.
@@ -820,9 +834,15 @@ pub(crate) struct VideoJob {
     state: Mutex<VideoState>,
     /// Engine handles of the accelerated streams currently downloading.
     handles: Mutex<Vec<DownloadHandle>>,
+    /// How many of `handles`, from the first, are the video itself (the rest are its extras).
+    required: std::sync::atomic::AtomicUsize,
     cancel: CancellationToken,
     stop: Mutex<Option<StopKind>>,
 }
+
+/// Tries of a video's subtitles and cover, and how long they may take once the video is here.
+const OPTIONAL_RETRIES: u32 = 2;
+const OPTIONAL_WAIT: std::time::Duration = std::time::Duration::from_secs(20);
 
 impl VideoJob {
     fn spawn(core: &Core, item: &DownloadItem) -> Job {
@@ -833,6 +853,7 @@ impl VideoJob {
                 ..Default::default()
             }),
             handles: Mutex::new(Vec::new()),
+            required: Default::default(),
             cancel: CancellationToken::new(),
             stop: Mutex::new(None),
         });
@@ -890,9 +911,15 @@ impl VideoJob {
             (st.downloaded, st.total, st.speed, 0)
         } else {
             let snaps: Vec<_> = handles.iter().map(|h| h.snapshot()).collect();
-            let total = snaps.iter().map(|s| s.total).sum::<Option<u64>>();
+            // Subtitles and the cover often have no known size: they don't take away the
+            // progress of the video itself.
+            let own = &snaps[..self
+                .required
+                .load(std::sync::atomic::Ordering::Relaxed)
+                .clamp(1, snaps.len())];
+            let total = own.iter().map(|s| s.total).sum::<Option<u64>>();
             (
-                snaps.iter().map(|s| s.downloaded).sum(),
+                own.iter().map(|s| s.downloaded).sum(),
                 total,
                 snaps.iter().map(|s| s.speed).sum(),
                 snaps.iter().map(|s| s.active_connections).sum(),
@@ -1149,36 +1176,65 @@ impl VideoJob {
             req.max_request_size = s.chunk_size;
             req.speed_limit = item.speed_limit;
             req.proxy = Some(proxy_for(&settings, &req.url));
+            if s.optional {
+                // A subtitle the site refuses isn't worth minutes of waiting.
+                req.max_retries = Some(OPTIONAL_RETRIES);
+            }
             let key = piece.map_or(&s.file_name, |p| &p.body);
             let resume = stored.get(key).cloned().map(|st| st.with_url(url));
             let h = core.0.engine.start(req, resume, limiters_for(core, item));
             if s.optional {
-                optional.push(h.clone());
+                optional.push(h);
+            } else {
+                handles.push(h);
             }
-            handles.push((h, s.optional));
         }
-        *self.handles.lock() = handles.iter().map(|(h, _)| h.clone()).collect();
+        // What the video needs first, then the extras (see `progress`).
+        self.required
+            .store(handles.len(), std::sync::atomic::Ordering::Relaxed);
+        *self.handles.lock() = handles.iter().chain(&optional).cloned().collect();
         self.set(|s| {
             s.status = Status::Downloading;
             s.detail = None;
         });
-        for (h, is_optional) in &handles {
+        for h in &handles {
             match h.wait().await {
                 Ok(_) => {}
-                Err(e) if *is_optional => {
-                    tracing::info!("optional stream skipped: {}", e.user_message())
-                }
                 Err(EngineError::Paused) | Err(EngineError::Cancelled) => {
                     return Err(anyhow!("stopped"));
                 }
                 Err(e) => {
-                    for (other, _) in &handles {
+                    for other in handles.iter().chain(&optional) {
                         other.cancel(false);
                     }
                     return Err(anyhow!("{}", e.user_message()));
                 }
             }
         }
+        // The video is here: its subtitles and cover get a little longer, then it goes on
+        // without them.
+        let extras = async {
+            for h in &optional {
+                if let Err(e) = h.wait().await {
+                    tracing::info!("optional stream skipped: {}", e.user_message());
+                }
+            }
+        };
+        if tokio::time::timeout(OPTIONAL_WAIT, extras).await.is_err() {
+            tracing::info!("the extras (subtitles, cover) took too long; going on without them");
+            for h in &optional {
+                h.cancel(true);
+            }
+        }
+        if self.stop.lock().is_some() {
+            return Err(anyhow!("stopped"));
+        }
+        // The size stays on the row while the parts are put together.
+        let bytes: u64 = handles.iter().map(|h| h.snapshot().downloaded).sum();
+        self.set(|s| {
+            s.downloaded = bytes;
+            s.total = Some(bytes);
+        });
         self.handles.lock().clear();
 
         // Each part's stream file: the stream's header, then its pieces.
@@ -2170,6 +2226,181 @@ impl Core {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    async fn core_in(dir: &Path) -> Core {
+        let core = Core::start(crate::manager::CoreOptions {
+            data_dir: dir.join("data"),
+            ipc: false,
+            clipboard: false,
+        })
+        .await
+        .unwrap();
+        core.update_settings(&serde_json::json!({
+            "downloads": {"defaultDir": dir.join("dl"), "autoStart": false},
+            "subtitles": {"ai": false},
+            "antivirus": {"enabled": false},
+        }))
+        .unwrap();
+        core
+    }
+
+    /// The site refused the subtitle (429): the video used to show no progress at all and to
+    /// wait minutes for it.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_refused_subtitle_neither_hides_the_progress_nor_holds_the_video() {
+        use axum::http::{HeaderMap, StatusCode, header};
+        use axum::response::IntoResponse;
+        let tmp = tempfile::tempdir().unwrap();
+        let clip = tmp.path().join("clip.mp4");
+        let made = std::process::Command::new("ffmpeg")
+            .args(["-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=640x360:r=25:d=20"])
+            .args(["-c:v", "mpeg4", "-b:v", "3M"])
+            .arg(&clip)
+            .status();
+        if !made.is_ok_and(|s| s.success()) {
+            eprintln!("no ffmpeg here: skipped");
+            return;
+        }
+        let data = std::sync::Arc::new(std::fs::read(&clip).unwrap());
+        let len = data.len() as u64;
+        let app = axum::Router::new()
+            .route(
+                "/v.mp4",
+                axum::routing::get(move |h: HeaderMap| {
+                    let data = data.clone();
+                    async move {
+                        let last = data.len() - 1;
+                        let (a, b) = h
+                            .get(header::RANGE)
+                            .and_then(|v| v.to_str().ok()?.strip_prefix("bytes=")?.split_once('-'))
+                            .map_or((0, last), |(a, b)| {
+                                (a.parse().unwrap(), b.parse().unwrap_or(last).min(last))
+                            });
+                        let range = format!("bytes {a}-{b}/{}", last + 1);
+                        (
+                            StatusCode::PARTIAL_CONTENT,
+                            [(header::CONTENT_RANGE, range), (header::ETAG, "\"v\"".into())],
+                            data[a..=b].to_vec(),
+                        )
+                            .into_response()
+                    }
+                }),
+            )
+            .route(
+                "/s.vtt",
+                axum::routing::get(|| async { StatusCode::TOO_MANY_REQUESTS }),
+            );
+        let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", l.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(l, app).await.unwrap() });
+
+        let core = core_in(tmp.path()).await;
+        let out = tmp.path().join("dl").join("Vídeo.mp4");
+        let item = DownloadItem {
+            id: "abcdef0123456789".into(),
+            kind: ItemKind::Video,
+            file_name: "Vídeo.mp4".into(),
+            save_dir: tmp.path().join("dl"),
+            connections: 2,
+            speed_limit: len / 2,
+            ..Default::default()
+        };
+        let plan: prism_video::AcceleratedPlan = serde_json::from_value(serde_json::json!({
+            "streams": [
+                {"role": "video", "url": format!("{base}/v.mp4"), "headers": [], "sizeExact": false,
+                 "ext": "mp4", "fileName": "v.mp4", "optional": false},
+                {"role": "subtitle", "url": format!("{base}/s.vtt"), "headers": [], "sizeExact": false,
+                 "ext": "vtt", "fileName": "s.vtt", "optional": true, "language": "pt-BR"},
+            ],
+            "post": {
+                "inputs": [
+                    {"role": "video", "fileName": "v.mp4", "ext": "mp4"},
+                    {"role": "subtitle", "fileName": "s.vtt", "ext": "vtt", "language": "pt-BR"},
+                ],
+                "outputPath": out, "container": "mp4", "chapters": [],
+                "embedSubtitles": true, "embedThumbnail": false, "embedChapters": false,
+                "writeSubtitles": false, "writeThumbnail": false, "deleteInputs": true,
+            },
+        }))
+        .unwrap();
+        let job = Arc::new(VideoJob {
+            state: Default::default(),
+            handles: Default::default(),
+            required: Default::default(),
+            cancel: CancellationToken::new(),
+            stop: Mutex::new(None),
+        });
+        let j = job.clone();
+        let i = item.clone();
+        let c = core.clone();
+        let started = std::time::Instant::now();
+        let run = tokio::spawn(async move { j.run_accelerated(&c, &i, plan).await });
+        let mut sizes = Vec::new();
+        while !run.is_finished() {
+            let p = job.progress(&item);
+            if p.downloaded > 0 {
+                sizes.push((p.downloaded, p.size));
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+        let (path, _) = run.await.unwrap().unwrap();
+        assert!(path.is_file());
+        assert!(started.elapsed() < std::time::Duration::from_secs(30), "{:?}", started.elapsed());
+        assert!(
+            sizes.iter().any(|(d, s)| *d < len && *s == Some(len)),
+            "the size is known while it downloads: {sizes:?}"
+        );
+        assert_eq!(job.progress(&item).downloaded, len, "stays while it's put together");
+        core.shutdown().await;
+    }
+
+    /// A video whose file was ready while the list still said "processing" (its last step had
+    /// crashed) shows up as finished on the next start, and isn't downloaded again.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_finished_video_stuck_in_the_list_is_finished_after_a_restart() {
+        let tmp = tempfile::tempdir().unwrap();
+        let core = core_in(tmp.path()).await;
+        let ids: Vec<String> = core
+            .add_items(
+                (0..2)
+                    .map(|i| super::super::capture::NewItem {
+                        url: format!("https://example.invalid/v{i}"),
+                        save_dir: Some(tmp.path().join("dl")),
+                        file_name: Some(format!("Ação {i}.mp4")),
+                        ..Default::default()
+                    })
+                    .collect(),
+                super::super::capture::StartMode::Later,
+            )
+            .unwrap()
+            .into_iter()
+            .map(|i| i.id)
+            .collect();
+        for id in &ids {
+            core.with_item(id, |i| {
+                i.kind = ItemKind::Video;
+                i.status = Status::Processing;
+            });
+            core.0.db.upsert_download(&core.item(id).unwrap()).unwrap();
+        }
+        std::fs::create_dir_all(tmp.path().join("dl")).unwrap();
+        std::fs::write(core.item(&ids[0]).unwrap().path(), b"video").unwrap();
+        core.update_settings(&serde_json::json!({"downloads": {"continueOnStart": false}}))
+            .unwrap();
+        core.shutdown().await;
+        drop(core);
+        let core = Core::start(crate::manager::CoreOptions {
+            data_dir: tmp.path().join("data"),
+            ipc: false,
+            clipboard: false,
+        })
+        .await
+        .unwrap();
+        let done = core.item(&ids[0]).unwrap();
+        assert_eq!((done.status, done.size, done.downloaded), (Status::Completed, Some(5), 5));
+        assert_eq!(core.item(&ids[1]).unwrap().status, Status::Paused);
+        core.shutdown().await;
+    }
 
     #[test]
     fn the_video_window_chooses_subtitle_files_for_one_video() {

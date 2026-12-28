@@ -33,7 +33,10 @@ pub struct ArchiveName {
 
 /// Reads an archive's name. `None` for anything else.
 pub fn archive_name(file_name: &str) -> Option<ArchiveName> {
-    let lower = file_name.to_lowercase();
+    // ASCII only: the same length as the name, so positions in one are good in the other.
+    let lower = file_name.to_ascii_lowercase();
+    // The last four characters, when they are plain ones (a name can end in "ção").
+    let tail = lower.len().checked_sub(4).filter(|n| *n > 0).and_then(|n| lower.get(n..)).unwrap_or("");
     let cut = |suffix_len: usize| file_name[..file_name.len() - suffix_len].to_string();
     // name.partN.rar
     if let Some(rest) = lower.strip_suffix(".rar")
@@ -53,15 +56,12 @@ pub fn archive_name(file_name: &str) -> Option<ArchiveName> {
         return Some(ArchiveName { kind: ArchiveKind::Rar, family: cut(4), first: true });
     }
     // Old-style RAR volumes: name.r00, name.r01…
-    if lower.len() > 4 {
-        let ext = &lower[lower.len() - 4..];
-        if ext.starts_with(".r") && ext[2..].chars().all(|c| c.is_ascii_digit()) {
-            return Some(ArchiveName { kind: ArchiveKind::Rar, family: cut(4), first: false });
-        }
+    if tail.strip_prefix(".r").is_some_and(|d| d.chars().all(|c| c.is_ascii_digit())) {
+        return Some(ArchiveName { kind: ArchiveKind::Rar, family: cut(4), first: false });
     }
     // name.7z.001, name.zip.001
-    if lower.len() > 4 && lower[lower.len() - 4..].starts_with('.') && lower[lower.len() - 3..].chars().all(|c| c.is_ascii_digit()) {
-        let n: u64 = lower[lower.len() - 3..].parse().unwrap_or(0);
+    if let Some(digits) = tail.strip_prefix('.').filter(|d| d.chars().all(|c| c.is_ascii_digit())) {
+        let n: u64 = digits.parse().unwrap_or(0);
         let inner = &lower[..lower.len() - 4];
         let kind = if inner.ends_with(".7z") {
             ArchiveKind::SevenZ
@@ -116,7 +116,7 @@ pub fn volumes(first: &Path) -> Vec<PathBuf> {
 
 /// Order of a volume in its set: `.rar` and `.part1.rar` first, `.r00` next…
 fn volume_number(name: &str) -> u64 {
-    let lower = name.to_lowercase();
+    let lower = name.to_ascii_lowercase();
     if let Some(rest) = lower.strip_suffix(".rar") {
         if let Some(dot) = rest.rfind(".part") {
             return rest[dot + 5..].parse().unwrap_or(0);
@@ -125,7 +125,7 @@ fn volume_number(name: &str) -> u64 {
     }
     let tail: String = lower.chars().rev().take_while(|c| c.is_ascii_digit()).collect::<Vec<_>>().into_iter().rev().collect();
     let n: u64 = tail.parse().unwrap_or(0);
-    if lower.len() > 4 && lower[lower.len() - 4..].starts_with(".r") { n + 1 } else { n }
+    if lower.len().checked_sub(4).filter(|n| *n > 0).and_then(|n| lower.get(n..)).is_some_and(|t| t.starts_with(".r")) { n + 1 } else { n }
 }
 
 /// The folder files go to: the download's own folder when it is named after the archive
@@ -497,6 +497,14 @@ mod tests {
 
     #[test]
     fn archive_names_and_volumes() {
+        // Names that aren't archives and end in accented letters (it used to stop the app's
+        // whole "finished" step).
+        for n in ["PS5 13.20 - Atualização", "ação", "ç", "é.7", "Início", "日本語", "x.ré", ""] {
+            assert!(archive_name(n).is_none(), "{n}");
+            volume_number(n);
+        }
+        assert_eq!(archive_name("Atualização.zip").unwrap().family, "Atualização");
+        assert_eq!(archive_name("İstanbul.PART1.rar").unwrap().family, "İstanbul");
         let a = archive_name("curso.part1.rar").unwrap();
         assert_eq!((a.kind, a.family.as_str(), a.first), (ArchiveKind::Rar, "curso", true));
         let a = archive_name("curso.part02.rar").unwrap();

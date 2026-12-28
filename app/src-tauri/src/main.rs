@@ -632,7 +632,11 @@ fn spawn_event_forwarder(app: AppHandle, core: Core) {
                     // The windows missed events, perhaps a download that finished (#41): they get
                     // the whole list again (stopped downloads drop their live progress).
                     tracing::warn!("the windows missed {n} events; sending them the list again");
+                    // From now on only: what is still waiting is older than this list.
+                    rx = rx.resubscribe();
                     let _ = app.emit("core", &CoreEvent::ItemsAdded(core.bootstrap().items));
+                    // Never list after list: that froze the windows.
+                    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
                     continue;
                 }
                 Err(_) => break,

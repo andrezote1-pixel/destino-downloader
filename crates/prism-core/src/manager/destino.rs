@@ -882,6 +882,9 @@ mod tests {
         let data = zip_bytes(&[("aula.txt", b"conteudo"), ("sub/b.txt", b"dois")], "segredo");
         server.put_blob("pacote.zip", data.clone(), "application/zip");
         let dl = tmp.path().join("dl").join("pacote");
+        // Next to it, a name with accented letters at the end (it used to break this step, and
+        // every download after it stayed "in progress").
+        std::fs::create_dir_all(dl.join("PS5 13.20 - Atualização")).unwrap();
         let items = core
             .add_items(
                 vec![super::super::capture::NewItem {

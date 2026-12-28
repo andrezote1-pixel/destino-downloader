@@ -870,6 +870,7 @@ async fn run_inner(
         workers.spawn(fetch.clone().worker(stop.clone()));
     }
     let mut meter_tick = tokio::time::interval(Duration::from_millis(250));
+    meter_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     let mut error: Option<EngineError> = None;
     while !workers.is_empty() {
         tokio::select! {

@@ -219,6 +219,17 @@ impl Core {
         // What was running when the app died, to start again with "Continue downloads" (#213).
         let mut interrupted: Vec<(String, bool)> = Vec::new();
         for mut item in db.downloads()? {
+            // Its file is ready, only the list didn't learn about it: finished, not again.
+            if let Some(size) = jobs::finished_unnoticed(&item) {
+                tracing::info!(file = %item.file_name, "was already finished");
+                item.status = Status::Completed;
+                item.size = Some(size);
+                item.downloaded = size;
+                item.finished_at.get_or_insert_with(now_ms);
+                item.resume = None;
+                item.error = None;
+                db.upsert_download(&item)?;
+            }
             // Anything that was running when the app died is resumable from its checkpoint.
             if item.status.is_active() || item.status == Status::Queued {
                 if !item.trashed {
@@ -1005,13 +1016,22 @@ impl Core {
         let core = self.clone();
         tokio::spawn(async move {
             while let Some(outcome) = outcomes.recv().await {
-                core.handle_outcome(outcome).await;
+                // On a task of its own: a crash while finishing one download must not leave every
+                // later one "in progress" forever.
+                let id = outcome.id.clone();
+                let c = core.clone();
+                if let Err(e) = tokio::spawn(async move { c.handle_outcome(outcome).await }).await {
+                    tracing::error!("finishing a download failed: {e}");
+                    core.settle_after_crash(&id);
+                }
             }
         });
         // Live progress at 4 Hz, speed history at 2 Hz.
         let core = self.clone();
         tokio::spawn(async move {
             let mut tick = tokio::time::interval(Duration::from_millis(250));
+            // After the computer slept: go on from now, not every missed tick at once.
+            tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
             let mut n: u64 = 0;
             loop {
                 tick.tick().await;
@@ -1023,6 +1043,8 @@ impl Core {
         let core = self.clone();
         tokio::spawn(async move {
             let mut tick = tokio::time::interval(Duration::from_secs(2));
+            // After the computer slept: go on from now, not every missed tick at once.
+            tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
             loop {
                 tick.tick().await;
                 core.checkpoint().await;
@@ -1032,6 +1054,8 @@ impl Core {
         let core = self.clone();
         tokio::spawn(async move {
             let mut tick = tokio::time::interval(Duration::from_secs(1));
+            // After the computer slept: go on from now, not every missed tick at once.
+            tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
             loop {
                 tick.tick().await;
                 core.queue_tick();
@@ -1108,6 +1132,28 @@ impl Core {
             && let Err(e) = self.0.db.upsert_downloads(&dirty)
         {
             tracing::error!("checkpoint failed: {e}");
+        }
+    }
+
+    /// A download whose last step crashed: it leaves the running ones and the list learns how it
+    /// ended (the file itself is already in place when it had completed).
+    fn settle_after_crash(&self, id: &str) {
+        self.0.state.lock().jobs.remove(id);
+        let item = self.with_item(id, |i| {
+            if i.status == Status::Processing && i.path().is_file() {
+                i.status = Status::Completed;
+                i.finished_at.get_or_insert_with(now_ms);
+                i.error = None;
+            } else if i.status.is_active() {
+                i.status = Status::Paused;
+            }
+            i.clone()
+        });
+        if let Some(item) = item {
+            let _ = self.0.db.upsert_download(&item);
+            if item.status == Status::Completed {
+                self.emit(CoreEvent::Completed(item));
+            }
         }
     }
 
